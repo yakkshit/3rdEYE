@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-28
+
+### Fixed
+- Added `stop(silent = true)` on `will-quit` in `apps/desktop/electron/main.ts` and `friendServer.ts` to prevent any shutdown IPC error.
+- Added a 4-step First-Run Onboarding Checklist in `SettingsView.tsx` and integration tests for `FriendShareServer` (viewer, notes, friend screen frames, and auth).
+
 ## [0.1.8] - 2026-12-28
 
 ### Fixed

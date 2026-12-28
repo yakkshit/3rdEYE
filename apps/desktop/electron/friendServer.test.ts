@@ -1,0 +1,48 @@
+import { describe, expect, it } from "bun:test";
+import { FriendShareServer } from "./friendServer";
+
+describe("FriendShareServer", () => {
+  it("serves tokenized viewer, relays notes and friend frames, and stops cleanly", async () => {
+    const notes: string[] = [];
+    const frames: string[] = [];
+    const server = new FriendShareServer(
+      async () => Buffer.from("jpeg-bytes").toString("base64"),
+      (m) => notes.push(m.note),
+      (img) => frames.push(img),
+      () => {}
+    );
+
+    const state = await server.start("lan-only");
+    expect(state.active).toBe(true);
+    expect(state.lanUrl).toContain("token=");
+
+    const htmlRes = await fetch(state.lanUrl!);
+    expect(htmlRes.status).toBe(200);
+    expect(await htmlRes.text()).toContain("Share My Screen to Duo HUD");
+
+    const baseUrl = state.lanUrl!.split("/?")[0]!;
+    const token = state.token!;
+
+    const noteRes = await fetch(`${baseUrl}/note?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "Use a Set for O(n)" }),
+    });
+    expect(noteRes.status).toBe(200);
+    expect(notes).toEqual(["Use a Set for O(n)"]);
+
+    const frameRes = await fetch(`${baseUrl}/friend-frame?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: "ZmFrZS1qcGVn" }),
+    });
+    expect(frameRes.status).toBe(200);
+    expect(frames).toEqual(["ZmFrZS1qcGVn"]);
+
+    const unauth = await fetch(`${baseUrl}/frame.jpg?token=wrong`);
+    expect(unauth.status).toBe(401);
+
+    const stopped = server.stop(true);
+    expect(stopped.active).toBe(false);
+  });
+});

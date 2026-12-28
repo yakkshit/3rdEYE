@@ -65,7 +65,7 @@ export class FriendShareServer {
     return this.state;
   }
 
-  stop(): FriendShareState {
+  stop(silent = false): FriendShareState {
     for (const client of this.audioClients) {
       client.end();
     }
@@ -75,7 +75,9 @@ export class FriendShareServer {
     this.server?.close();
     this.server = null;
     this.state = { active: false };
-    this.onStateChange(this.state);
+    if (!silent) {
+      this.onStateChange(this.state);
+    }
     return this.state;
   }
 
