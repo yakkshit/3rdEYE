@@ -14,7 +14,7 @@ export class AutoModeRouter {
 
   private getOrderedIds(preferred: ProviderId): Exclude<ProviderId, "auto">[] {
     return preferred === "auto"
-      ? ["gemini", "claude", "openai", "claude-cli", "codex-cli", "ollama"]
+      ? ["gemini", "claude", "openai", "ollama", "claude-cli", "codex-cli"]
       : [
           preferred,
           ...(["ollama", "gemini", "claude", "openai"] as const).filter(
