@@ -45,8 +45,8 @@ export function HudView({ settings }: { settings: AppSettings }) {
       const container = scrollRef.current;
       if (!container) return;
       container.scrollBy({ left: deltaX, behavior: "smooth" });
-      container.querySelectorAll("pre").forEach((pre) => {
-        pre.scrollBy({ left: deltaX, behavior: "smooth" });
+      container.querySelectorAll("pre, .hud-scroll-x").forEach((el) => {
+        el.scrollBy({ left: deltaX, behavior: "smooth" });
       });
     });
     const unsubSolve = window.thirdEye.onSolveNow(() => {
