@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.24] - 2026-12-28
+
+### Added
+- **Quick Restart Shortcut (`⌘⌥R` / `Ctrl+Alt+R`)**: Added a global `restartApp` shortcut (plus a **Restart 3rdeye** tray menu item) that immediately relaunches the application (`app.relaunch()`) if anything gets stuck.
+
 ## [0.2.23] - 2026-12-28
 
 ### Fixed
