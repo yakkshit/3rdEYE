@@ -18,6 +18,9 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
   );
+  const [aiResponse, setAiResponse] = useState<string>("");
+  const [activeModelLabel, setActiveModelLabel] = useState<string>(settings.model);
+  const [friendNotes, setFriendNotes] = useState<string[]>([]);
 
   useEffect(() => {
     if (!window.thirdEye) return;
@@ -27,9 +30,23 @@ export function HudView({ settings }: { settings: AppSettings }) {
     const unsubSolve = window.thirdEye.onSolveNow(() => {
       setStatusNote("Capturing screen & rolling audio transcript...");
     });
+    const unsubResult = window.thirdEye.onLiveResult((ev) => {
+      setAiResponse(ev.text);
+      setActiveModelLabel(`${ev.providerUsed}/${ev.modelUsed}`);
+      setStatusNote(`Updated (${ev.trigger})`);
+    });
+    const unsubStatus = window.thirdEye.onLiveStatus((msg) => {
+      setStatusNote(msg);
+    });
+    const unsubFriend = window.thirdEye.onFriendNote((msg) => {
+      setFriendNotes((prev) => [...prev.slice(-8), msg.note]);
+    });
     return () => {
       unsubScroll();
       unsubSolve();
+      unsubResult();
+      unsubStatus();
+      unsubFriend();
     };
   }, []);
 
@@ -111,15 +128,36 @@ export function HudView({ settings }: { settings: AppSettings }) {
                 borderRadius: 10,
                 border: "1px dashed rgba(255,255,255,0.16)",
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                textAlign: "center",
-                padding: 12,
+                flexDirection: "column",
+                alignItems: friendNotes.length ? "flex-start" : "center",
+                justifyContent: friendNotes.length ? "flex-start" : "center",
+                textAlign: friendNotes.length ? "left" : "center",
+                padding: 10,
                 fontSize: 12,
-                color: "#a1a1aa",
+                color: "#d4d4d8",
+                overflowY: "auto",
+                gap: 6,
               }}
             >
-              Share your LAN or cloudflared link from Settings to see your friend&apos;s live notes &amp; screen here.
+              {friendNotes.length === 0 ? (
+                <span style={{ color: "#a1a1aa" }}>
+                  Share your LAN or cloudflared link from Settings to see your friend&apos;s live notes &amp; hints here.
+                </span>
+              ) : (
+                friendNotes.map((n, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      width: "100%",
+                      background: "rgba(56, 189, 248, 0.1)",
+                      borderRadius: 8,
+                      padding: "6px 8px",
+                    }}
+                  >
+                    {n}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -136,9 +174,11 @@ export function HudView({ settings }: { settings: AppSettings }) {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#a1a1aa", marginBottom: 8 }}>
               <Sparkles size={13} color="#10b981" />
-              <span>AI Responses ({settings.model})</span>
+              <span>AI Responses ({activeModelLabel})</span>
             </div>
-            <p style={{ margin: 0, color: "#d4d4d8" }}>{statusNote}</p>
+            <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", color: "#e4e4e7" }}>
+              {aiResponse || statusNote}
+            </pre>
           </div>
         </div>
       ) : (
@@ -170,7 +210,9 @@ export function HudView({ settings }: { settings: AppSettings }) {
               General Mode is on the roadmap for autonomous desktop &amp; meeting copilot workflows.
             </p>
           ) : (
-            <p style={{ margin: 0, color: "#e4e4e7" }}>{statusNote}</p>
+            <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", color: "#e4e4e7" }}>
+              {aiResponse || statusNote}
+            </pre>
           )}
         </div>
       )}

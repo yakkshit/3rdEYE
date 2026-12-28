@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AppSettings, ProviderId, UpdateState } from "@3rdeye/shared";
 import type { HardwareInspectResult } from "../../electron/preload";
-import { CheckCircle2, Cpu, Download, RefreshCw, Shield, Sparkles } from "lucide-react";
+import { CheckCircle2, Cpu, Download, RefreshCw, Shield, Sparkles, Users } from "lucide-react";
 
 export function SettingsView({
   settings,
@@ -17,11 +17,18 @@ export function SettingsView({
     status: "idle",
     currentVersion: "0.1.0",
   });
+  const [friendState, setFriendState] = useState<{
+    active: boolean;
+    lanUrl?: string;
+    publicUrl?: string;
+    error?: string;
+  }>({ active: false });
 
   useEffect(() => {
     if (!window.thirdEye) return;
     void window.thirdEye.inspectHardware().then(setHw);
     void window.thirdEye.getUpdateState().then(setUpdateState);
+    void window.thirdEye.getFriendShareState().then(setFriendState);
     return window.thirdEye.onUpdateState(setUpdateState);
   }, []);
 
@@ -164,6 +171,51 @@ export function SettingsView({
                 style={inputStyle}
               />
             </label>
+          </div>
+        </section>
+
+        {/* Friend Mode Sharing */}
+        <section style={cardStyle}>
+          <div style={cardHeaderStyle}>
+            <Users size={17} color="#38bdf8" />
+            <span>Friend Mode &amp; Duo Sharing</span>
+          </div>
+          <div style={{ marginTop: 10, display: "grid", gap: 10, fontSize: 13 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {!friendState.active ? (
+                <button
+                  style={primaryBtnStyle}
+                  onClick={() =>
+                    void window.thirdEye?.startFriendShare().then(setFriendState)
+                  }
+                >
+                  Start Friend Share (LAN + Tunnel)
+                </button>
+              ) : (
+                <button
+                  style={secondaryBtnStyle}
+                  onClick={() =>
+                    void window.thirdEye?.stopFriendShare().then(setFriendState)
+                  }
+                >
+                  Stop Sharing
+                </button>
+              )}
+            </div>
+            {friendState.lanUrl && (
+              <div style={{ fontSize: 12, color: "#d4d4d8" }}>
+                <strong>Same Wi-Fi (LAN):</strong> <code>{friendState.lanUrl}</code>
+              </div>
+            )}
+            {friendState.publicUrl && (
+              <div style={{ fontSize: 12, color: "#34d399" }}>
+                <strong>Public URL (cloudflared):</strong>{" "}
+                <code>{friendState.publicUrl}</code>
+              </div>
+            )}
+            {friendState.error && (
+              <div style={{ fontSize: 12, color: "#fbbf24" }}>{friendState.error}</div>
+            )}
           </div>
         </section>
 

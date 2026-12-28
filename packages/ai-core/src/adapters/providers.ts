@@ -1,0 +1,222 @@
+import type { AIStreamChunk, LiveContextInput, ProviderAdapter } from "../types.js";
+
+export class OllamaAdapter implements ProviderAdapter {
+  readonly id = "ollama" as const;
+
+  constructor(
+    private readonly baseUrl = "http://127.0.0.1:11434",
+    private readonly model = "qwen2.5-coder:7b",
+    private readonly visionModel = "llama3.2-vision:11b"
+  ) {}
+
+  async isAvailable(): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/tags`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    const activeModel = input.screenshotBase64 ? this.visionModel : this.model;
+    const prompt = buildPrompt(input);
+
+    const res = await fetch(`${this.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: activeModel,
+        stream: false,
+        messages: [
+          ...(input.systemPrompt
+            ? [{ role: "system", content: input.systemPrompt }]
+            : []),
+          {
+            role: "user",
+            content: prompt,
+            ...(input.screenshotBase64 ? { images: [input.screenshotBase64] } : {}),
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Ollama error (${res.status}): ${await res.text()}`);
+    }
+
+    const data = (await res.json()) as { message?: { content?: string } };
+    return {
+      text: data.message?.content ?? "",
+      done: true,
+      providerUsed: "ollama",
+      modelUsed: activeModel,
+    };
+  }
+}
+
+export class GeminiAdapter implements ProviderAdapter {
+  readonly id = "gemini" as const;
+
+  constructor(
+    private readonly apiKey?: string,
+    private readonly model = "gemini-2.5-flash"
+  ) {}
+
+  async isAvailable(): Promise<boolean> {
+    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+  }
+
+  async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    if (!this.apiKey) throw new Error("Gemini API key not configured");
+    const parts: Array<Record<string, unknown>> = [{ text: buildPrompt(input) }];
+    if (input.screenshotBase64) {
+      parts.push({
+        inline_data: { mime_type: "image/jpeg", data: input.screenshotBase64 },
+      });
+    }
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(input.systemPrompt
+            ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
+            : {}),
+          contents: [{ parts }],
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
+    }
+
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return { text, done: true, providerUsed: "gemini", modelUsed: this.model };
+  }
+}
+
+export class ClaudeAdapter implements ProviderAdapter {
+  readonly id = "claude" as const;
+
+  constructor(
+    private readonly apiKey?: string,
+    private readonly model = "claude-3-7-sonnet-latest"
+  ) {}
+
+  async isAvailable(): Promise<boolean> {
+    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+  }
+
+  async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    if (!this.apiKey) throw new Error("Claude API key not configured");
+    const content: Array<Record<string, unknown>> = [];
+    if (input.screenshotBase64) {
+      content.push({
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: "image/jpeg",
+          data: input.screenshotBase64,
+        },
+      });
+    }
+    content.push({ type: "text", text: buildPrompt(input) });
+
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": this.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: this.model,
+        max_tokens: 1024,
+        ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
+        messages: [{ role: "user", content }],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Claude error (${res.status}): ${await res.text()}`);
+    }
+
+    const data = (await res.json()) as {
+      content?: Array<{ type: string; text?: string }>;
+    };
+    const text = data.content?.find((c) => c.type === "text")?.text ?? "";
+    return { text, done: true, providerUsed: "claude", modelUsed: this.model };
+  }
+}
+
+export class OpenAIAdapter implements ProviderAdapter {
+  readonly id = "openai" as const;
+
+  constructor(
+    private readonly apiKey?: string,
+    private readonly model = "gpt-4o-mini",
+    private readonly baseUrl = "https://api.openai.com/v1"
+  ) {}
+
+  async isAvailable(): Promise<boolean> {
+    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+  }
+
+  async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    if (!this.apiKey) throw new Error("OpenAI API key not configured");
+    const content: Array<Record<string, unknown>> = [
+      { type: "text", text: buildPrompt(input) },
+    ];
+    if (input.screenshotBase64) {
+      content.push({
+        type: "image_url",
+        image_url: { url: `data:image/jpeg;base64,${input.screenshotBase64}` },
+      });
+    }
+
+    const res = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages: [
+          ...(input.systemPrompt
+            ? [{ role: "system", content: input.systemPrompt }]
+            : []),
+          { role: "user", content },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`OpenAI error (${res.status}): ${await res.text()}`);
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = data.choices?.[0]?.message?.content ?? "";
+    return { text, done: true, providerUsed: "openai", modelUsed: this.model };
+  }
+}
+
+function buildPrompt(input: LiveContextInput): string {
+  const sections: string[] = [];
+  if (input.transcriptWindow?.trim()) {
+    sections.push(`Recent Audio Context:\n${input.transcriptWindow.trim()}`);
+  }
+  sections.push(input.prompt);
+  return sections.join("\n\n");
+}

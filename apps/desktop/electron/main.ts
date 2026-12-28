@@ -22,6 +22,8 @@ import {
   type HudMode,
   type UpdateState,
 } from "@3rdeye/shared";
+import { FriendShareServer } from "./friendServer";
+import { LiveContextEngine } from "./liveEngine";
 
 const execAsync = promisify(exec);
 
@@ -44,6 +46,8 @@ let hudWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
+let liveEngine: LiveContextEngine | null = null;
+let friendServer: FriendShareServer | null = null;
 let updateState: UpdateState = {
   status: "idle",
   currentVersion: app.getVersion(),
@@ -170,6 +174,7 @@ function registerShortcuts(): void {
 
   globalShortcut.register(s.captureAndSolve, () => {
     hudWindow?.webContents.send("hud:solve-now");
+    void liveEngine?.solve("manual");
   });
 
   globalShortcut.register(s.toggleLiveMode, () => {
@@ -336,6 +341,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle("updater:install", () => {
     autoUpdater.quitAndInstall();
   });
+
+  ipcMain.handle("live:append-transcript", (_e, text: string) => {
+    liveEngine?.appendTranscript(text);
+  });
+  ipcMain.handle("live:solve-now", () => liveEngine?.solve("manual"));
+
+  ipcMain.handle("friend:start", () =>
+    friendServer?.start(settings.tunnelProvider)
+  );
+  ipcMain.handle("friend:stop", () => friendServer?.stop());
+  ipcMain.handle("friend:state", () => friendServer?.getState());
 }
 
 app.whenReady().then(() => {
@@ -343,11 +359,25 @@ app.whenReady().then(() => {
     app.dock?.hide();
   }
   settings = loadSettings();
+  liveEngine = new LiveContextEngine(
+    () => settings,
+    (event) => hudWindow?.webContents.send("live:result", event),
+    (msg) => hudWindow?.webContents.send("live:status", msg)
+  );
+  friendServer = new FriendShareServer(
+    async () => (await liveEngine?.captureScreenBase64())?.base64 ?? null,
+    (msg) => hudWindow?.webContents.send("friend:note", msg),
+    (state) => {
+      settingsWindow?.webContents.send("friend:state-updated", state);
+      hudWindow?.webContents.send("friend:state-updated", state);
+    }
+  );
   registerIpcHandlers();
   createHudWindow();
   createTray();
   registerShortcuts();
   setupAutoUpdater();
+  liveEngine.start();
 
   if (!settings.onboardingComplete) {
     openSettingsWindow();
@@ -355,6 +385,8 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
+  liveEngine?.stop();
+  friendServer?.stop();
   globalShortcut.unregisterAll();
 });
 

@@ -51,6 +51,51 @@ const api = {
     ipcRenderer.on("updater:state", handler);
     return () => ipcRenderer.removeListener("updater:state", handler);
   },
+
+  appendTranscript: (text: string): Promise<void> =>
+    ipcRenderer.invoke("live:append-transcript", text),
+  solveNow: (): Promise<void> => ipcRenderer.invoke("live:solve-now"),
+  onLiveResult: (
+    cb: (ev: {
+      text: string;
+      providerUsed: string;
+      modelUsed: string;
+      trigger: string;
+      timestamp: number;
+    }) => void
+  ): (() => void) => {
+    const handler = (
+      _e: Electron.IpcRendererEvent,
+      ev: {
+        text: string;
+        providerUsed: string;
+        modelUsed: string;
+        trigger: string;
+        timestamp: number;
+      }
+    ) => cb(ev);
+    ipcRenderer.on("live:result", handler);
+    return () => ipcRenderer.removeListener("live:result", handler);
+  },
+  onLiveStatus: (cb: (msg: string) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, msg: string) => cb(msg);
+    ipcRenderer.on("live:status", handler);
+    return () => ipcRenderer.removeListener("live:status", handler);
+  },
+
+  startFriendShare: () => ipcRenderer.invoke("friend:start"),
+  stopFriendShare: () => ipcRenderer.invoke("friend:stop"),
+  getFriendShareState: () => ipcRenderer.invoke("friend:state"),
+  onFriendNote: (
+    cb: (msg: { sender: string; note: string; timestamp: number }) => void
+  ): (() => void) => {
+    const handler = (
+      _e: Electron.IpcRendererEvent,
+      msg: { sender: string; note: string; timestamp: number }
+    ) => cb(msg);
+    ipcRenderer.on("friend:note", handler);
+    return () => ipcRenderer.removeListener("friend:note", handler);
+  },
 };
 
 contextBridge.exposeInMainWorld("thirdEye", api);
