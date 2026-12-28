@@ -515,10 +515,10 @@ export function SettingsView({
                   new Set([
                     settings.model,
                     ...(hw?.installedModels ?? []),
-                    "qwen2.5-coder:3b",
                     "gemma3:4b",
+                    "gemma3:12b",
+                    "qwen2.5-coder:3b",
                     "qwen2.5vl:3b",
-                    "qwen2.5-coder:7b",
                   ])
                 )
                   .filter(Boolean)
