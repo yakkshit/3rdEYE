@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-28
+
+### Fixed
+- Fixed Settings scrolling (`height: 100vh; overflowY: auto`) and auto-migrated legacy `Control+Alt` shortcuts to `Cmd+Option` on load.
+- Auto-starts `ollama serve` in the background if not running when clicking **Pull** in Settings.
+- Removed `backdropFilter` blur on the HUD and lowered default opacity to `28%` (adjustable `10%–90%`) so the screen behind the HUD is crystal-clear.
+
 ## [0.1.10] - 2026-12-28
 
 ### Fixed

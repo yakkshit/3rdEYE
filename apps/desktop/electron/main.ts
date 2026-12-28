@@ -46,7 +46,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   model: "qwen2.5-coder:7b",
   liveModeEnabled: true,
   frozen: false,
-  hudOpacity: 0.52,
+  hudOpacity: 0.28,
   autoUpdate: true,
   includeAudioInFriendShare: false,
   tunnelProvider: "cloudflared",
@@ -72,7 +72,20 @@ function getSettingsPath(): string {
 function loadSettings(): AppSettings {
   try {
     const raw = fs.readFileSync(getSettingsPath(), "utf-8");
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const merged: AppSettings = {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      shortcuts: { ...DEFAULT_SHORTCUTS, ...(parsed.shortcuts ?? {}) },
+    };
+    // Migrate legacy v0.1.x Control+Alt shortcuts & opaque default
+    if (merged.shortcuts.scrollUp === "Control+Alt+Up") {
+      merged.shortcuts = { ...DEFAULT_SHORTCUTS };
+    }
+    if (merged.hudOpacity === 0.88) {
+      merged.hudOpacity = DEFAULT_SETTINGS.hudOpacity;
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -360,12 +373,37 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle("ollama:pull", async (_e, modelName: string) => {
     try {
+      // Ensure local Ollama server is running before pulling
+      const alive = await fetch("http://127.0.0.1:11434/api/tags", {
+        signal: AbortSignal.timeout(1000),
+      })
+        .then((r) => r.ok)
+        .catch(() => false);
+
+      if (!alive) {
+        const { spawn } = await import("node:child_process");
+        const srv = spawn("ollama", ["serve"], {
+          detached: true,
+          stdio: "ignore",
+        });
+        srv.unref();
+        for (let i = 0; i < 10; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const ready = await fetch("http://127.0.0.1:11434/api/tags", {
+            signal: AbortSignal.timeout(800),
+          })
+            .then((r) => r.ok)
+            .catch(() => false);
+          if (ready) break;
+        }
+      }
+
       await execAsync(`ollama pull ${modelName}`, { timeout: 300000 });
       return { ok: true };
     } catch (err) {
       return {
         ok: false,
-        manualCommand: `ollama pull ${modelName}`,
+        manualCommand: `ollama serve & ollama pull ${modelName}`,
         error: err instanceof Error ? err.message : "Failed to pull model",
       };
     }
