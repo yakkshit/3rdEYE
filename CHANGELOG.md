@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-28
+
+### Fixed
+- **AI Responses & Model Detection**: `OllamaAdapter` now queries `/api/tags` and automatically falls back to any installed local model (e.g. `qwen2.5-coder:3b`) instead of failing when `llama3.2-vision:11b` or `7b` is absent.
+- **API Keys & CLI Detection UI**: Added Gemini, Claude, and OpenAI API key inputs plus live detection badges for `Ollama`, `Claude CLI`, `Codex CLI`, and `Gemini CLI` in Settings.
+- **Two-Way Friend Screen**: HUD now auto-switches to show the Friend's View + Chat pane as soon as your friend shares their screen or sends a message, and warns if opened over insecure `http://` LAN instead of the `https://` Public URL.
+
 ## [0.2.4] - 2026-12-28
 
 ### Changed

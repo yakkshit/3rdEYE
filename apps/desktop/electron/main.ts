@@ -32,10 +32,14 @@ const execAsync = promisify(exec);
 
 // macOS GUI apps launched from Finder/Applications don't inherit Homebrew/local PATH
 if (process.platform === "darwin") {
+  const home = os.homedir();
   const extraPaths = [
     "/opt/homebrew/bin",
     "/opt/homebrew/sbin",
     "/usr/local/bin",
+    `${home}/.local/bin`,
+    `${home}/.bun/bin`,
+    `${home}/.npm-global/bin`,
   ];
   const current = process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin";
   process.env.PATH = [...extraPaths, current].join(":");
@@ -382,14 +386,23 @@ function registerIpcHandlers(): void {
   ipcMain.handle("hardware:inspect", async () => {
     const spec = detectHardwareSpec();
     const recommendation = recommendOllamaModels(spec);
-    let ollamaInstalled = false;
-    try {
-      const cmd = process.platform === "win32" ? "where ollama" : "which ollama";
-      await execAsync(cmd);
-      ollamaInstalled = true;
-    } catch {
-      ollamaInstalled = false;
-    }
+    const checkBin = async (bin: string) => {
+      try {
+        const cmd = process.platform === "win32" ? "where" : "which";
+        await execAsync(`${cmd} ${bin}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const [ollamaInstalled, claudeCli, codexCli, geminiCli] = await Promise.all([
+      checkBin("ollama"),
+      checkBin("claude"),
+      checkBin("codex"),
+      checkBin("gemini"),
+    ]);
+
     const screenAccess =
       process.platform === "darwin"
         ? systemPreferences.getMediaAccessStatus("screen")
@@ -430,6 +443,11 @@ function registerIpcHandlers(): void {
       recommendation,
       ollamaInstalled,
       modelPulled,
+      availableClis: {
+        claude: claudeCli,
+        codex: codexCli,
+        gemini: geminiCli,
+      },
       screenAccess,
       micAccess,
       accessibilityTrusted,

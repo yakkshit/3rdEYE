@@ -24,6 +24,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [activeModelLabel, setActiveModelLabel] = useState<string>(settings.model);
   const [friendNotes, setFriendNotes] = useState<string[]>([]);
   const [friendFrame, setFriendFrame] = useState<string>("");
+  const [autoShowDuo, setAutoShowDuo] = useState<boolean>(false);
 
   useEffect(() => {
     if (!window.thirdEye) return;
@@ -43,9 +44,11 @@ export function HudView({ settings }: { settings: AppSettings }) {
     });
     const unsubFriend = window.thirdEye.onFriendNote((msg) => {
       setFriendNotes((prev) => [...prev.slice(-8), msg.note]);
+      setAutoShowDuo(true);
     });
     const unsubFriendFrame = window.thirdEye.onFriendFrame((base64) => {
       setFriendFrame(base64);
+      setAutoShowDuo(true);
     });
     return () => {
       unsubScroll();
@@ -122,7 +125,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
       </div>
 
       {/* Main Content Area */}
-      {settings.mode === "duo" ? (
+      {settings.mode === "duo" || settings.mode === "friend" || autoShowDuo ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Top Half: Friend's View Area */}
           <div

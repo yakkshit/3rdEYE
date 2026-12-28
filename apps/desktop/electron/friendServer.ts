@@ -345,12 +345,23 @@ function renderViewerHtml(token: string): string {
         btn.textContent = 'Share My Screen to Duo HUD';
         return;
       }
-      shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        document.getElementById('status').textContent =
+          'Screen sharing from browser requires the HTTPS Public URL (not http:// LAN IP).';
+        return;
+      }
+      try {
+        shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      } catch (err) {
+        document.getElementById('status').textContent = 'Screen share cancelled or blocked: ' + err.message;
+        return;
+      }
       const video = document.createElement('video');
       video.srcObject = shareStream;
       await video.play();
       const canvas = document.createElement('canvas');
       btn.textContent = 'Stop Sharing My Screen';
+      document.getElementById('status').textContent = 'Sharing your screen to Host Duo HUD!';
       shareTimer = setInterval(async () => {
         if (!video.videoWidth) return;
         canvas.width = Math.min(960, video.videoWidth);
