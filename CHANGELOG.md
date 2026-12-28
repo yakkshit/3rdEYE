@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.30] - 2026-12-28
+
+### Fixed & Improved
+- **Smart Model & Provider Switching (`⌘⌥P` / `Ctrl+Alt+P` + Settings Dropdown)**:
+  - `⌘⌥P` now cycles cleanly across `auto`, every installed local Ollama model (`qwen2.5-coder:3b`, `vega:latest`, `gemma3:4b`, etc.), and configured cloud providers, displaying the active model right in the HUD header.
+  - Replaced the plain `Active Model` text box in Settings with a dropdown listing all installed Ollama models plus recommended multimodal M1 8GB models (`gemma3:4b`, `qwen2.5vl:3b`, `qwen2.5-coder:3b`).
+- **Simultaneous Audio + Screen Fusion & `vega` Tuning**:
+  - Updated `LiveContextEngine` prompts to explicitly combine spoken audio context + screen content on every solve, and tuned `OllamaAdapter` (`repeat_penalty: 1.15`, `temperature: 0.2`) while respecting the user's selected model (`vega:latest`, `qwen2.5-coder:3b`, `gemma3:4b`) first.
+
 ## [0.2.29] - 2026-12-28
 
 ### Improved
