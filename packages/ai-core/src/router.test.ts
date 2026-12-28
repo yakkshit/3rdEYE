@@ -34,6 +34,16 @@ describe("AutoModeRouter", () => {
     expect(result.text).toBe("local-ok");
   });
 
+  it("prefers local ollama over slow claude-cli in auto mode when cloud keys are absent", async () => {
+    const router = new AutoModeRouter();
+    router.register(mockAdapter("claude-cli", { available: true, reply: "cli-slow" }));
+    router.register(mockAdapter("ollama", { available: true, reply: "local-fast" }));
+
+    const result = await router.generateWithFallback("auto", { prompt: "hello" });
+    expect(result.providerUsed).toBe("ollama");
+    expect(result.text).toBe("local-fast");
+  });
+
   it("throws a clear error when no providers are available", async () => {
     const router = new AutoModeRouter();
     router.register(mockAdapter("ollama", { available: false }));

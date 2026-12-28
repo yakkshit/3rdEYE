@@ -59,7 +59,7 @@ export class OllamaAdapter implements ProviderAdapter {
     };
 
     const visionInstalled = installed.find((m) =>
-      /vision|llava|moondream|vl|gemma3/i.test(m)
+      /vision|llava|moondream|vl|gemma3|vega/i.test(m)
     );
     const textFallback =
       resolveInstalled(this.model) ??

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.25] - 2026-12-28
+
+### Fixed
+- **Fixed Auto Mode Bypassing Local Ollama When `claude`/`codex` CLI Is Installed**:
+  - Updated `AutoModeRouter` priority in `auto` mode to try streaming local `ollama` **before** non-streaming `claude-cli` / `codex-cli` subprocesses when cloud API keys are absent or exhausted.
+  - Added `vega` (`vega:latest` / `qwen2vl`) to `OllamaAdapter` vision model detection.
+
 ## [0.2.24] - 2026-12-28
 
 ### Added
