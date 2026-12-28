@@ -6,6 +6,7 @@ import type { ShortcutMap } from "./types.js";
  */
 export const DEFAULT_SHORTCUTS: ShortcutMap = {
   toggleHud: "CommandOrControl+Alt+\\",
+  toggleMouse: "CommandOrControl+Alt+I",
   scrollUp: "CommandOrControl+Alt+Up",
   scrollDown: "CommandOrControl+Alt+Down",
   scrollLeft: "CommandOrControl+Alt+Left",
@@ -36,6 +37,12 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
     label: "Hide/Show",
     displayMac: "⌘⌥\\",
     displayWin: "Ctrl+Alt+\\",
+  },
+  {
+    key: "toggleMouse",
+    label: "Mouse",
+    displayMac: "⌘⌥I",
+    displayWin: "Ctrl+Alt+I",
   },
   {
     key: "scrollUp",

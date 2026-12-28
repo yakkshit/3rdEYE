@@ -44,6 +44,12 @@ const api = {
     ipcRenderer.on("hud:scroll-x", handler);
     return () => ipcRenderer.removeListener("hud:scroll-x", handler);
   },
+  onHudMouseMode: (cb: (interactive: boolean) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, interactive: boolean) =>
+      cb(interactive);
+    ipcRenderer.on("hud:mouse-mode", handler);
+    return () => ipcRenderer.removeListener("hud:mouse-mode", handler);
+  },
   onSolveNow: (cb: () => void): (() => void) => {
     const handler = () => cb();
     ipcRenderer.on("hud:solve-now", handler);
@@ -78,6 +84,8 @@ const api = {
     manualCommands?: string[];
     error?: string;
   }> => ipcRenderer.invoke("whisper:install"),
+  verifyAll: (): Promise<Array<{ name: string; ok: boolean; detail: string }>> =>
+    ipcRenderer.invoke("system:verify-all"),
 
   getUpdateState: (): Promise<UpdateState> => ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke("updater:check"),

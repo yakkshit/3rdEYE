@@ -68,6 +68,7 @@ let tray: Tray | null = null;
 let settings: AppSettings = { ...DEFAULT_SETTINGS };
 let liveEngine: LiveContextEngine | null = null;
 let friendServer: FriendShareServer | null = null;
+let hudMouseInteractive = false;
 let updateState: UpdateState = {
   status: "idle",
   currentVersion: app.getVersion(),
@@ -208,6 +209,17 @@ function registerShortcuts(): void {
     } else {
       hudWindow.showInactive();
     }
+  });
+
+  globalShortcut.register(s.toggleMouse, () => {
+    if (!hudWindow || hudWindow.isDestroyed()) return;
+    hudMouseInteractive = !hudMouseInteractive;
+    hudWindow.setIgnoreMouseEvents(!hudMouseInteractive, { forward: true });
+    hudWindow.setFocusable(hudMouseInteractive);
+    if (hudMouseInteractive) {
+      hudWindow.focus();
+    }
+    safeSend(hudWindow, "hud:mouse-mode", hudMouseInteractive);
   });
 
   globalShortcut.register(s.scrollUp, () => {
@@ -406,9 +418,14 @@ async function ensureOllamaRunning(): Promise<boolean> {
 
   try {
     const { spawn } = await import("node:child_process");
-    const srv = spawn("ollama", ["serve"], {
+    const extraPath = `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`;
+    const bin = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama"].find((p) =>
+      fs.existsSync(p)
+    ) ?? "ollama";
+    const srv = spawn(bin, ["serve"], {
       detached: true,
       stdio: "ignore",
+      env: { ...process.env, PATH: extraPath },
     });
     srv.unref();
     for (let i = 0; i < 12; i++) {
@@ -665,6 +682,127 @@ function registerIpcHandlers(): void {
         error: err instanceof Error ? err.message : "Whisper install failed",
       };
     }
+  });
+
+  ipcMain.handle("system:verify-all", async () => {
+    const results: Array<{ name: string; ok: boolean; detail: string }> = [];
+
+    // 1. Screen capture check
+    const tScreen = Date.now();
+    try {
+      const cap = await liveEngine?.captureScreenBase64();
+      if (cap?.base64) {
+        const kb = Math.round((cap.base64.length * 3) / 4 / 1024);
+        results.push({
+          name: "Screen Capture",
+          ok: true,
+          detail: `Captured ${kb} KB JPEG in ${Date.now() - tScreen}ms`,
+        });
+      } else {
+        results.push({
+          name: "Screen Capture",
+          ok: false,
+          detail: "Screen Recording permission missing or returned empty frame.",
+        });
+      }
+    } catch (err) {
+      results.push({
+        name: "Screen Capture",
+        ok: false,
+        detail: err instanceof Error ? err.message : "Failed",
+      });
+    }
+
+    // 2. Local Ollama check (real inference test)
+    const tOllama = Date.now();
+    try {
+      const up = await ensureOllamaRunning();
+      if (!up) {
+        results.push({
+          name: "Local Ollama",
+          ok: false,
+          detail: "Ollama server is not running. Install or run `ollama serve`.",
+        });
+      } else {
+        const tagsRes = await fetch("http://127.0.0.1:11434/api/tags", {
+          signal: AbortSignal.timeout(1500),
+        });
+        const tags = (await tagsRes.json()) as {
+          models?: Array<{ name?: string }>;
+        };
+        const models = (tags.models ?? []).map((m) => m.name ?? "").filter(Boolean);
+        const testModel =
+          models.find((m) => m === settings.model) ??
+          models.find((m) => !/embed/i.test(m));
+        if (!testModel) {
+          results.push({
+            name: "Local Ollama",
+            ok: false,
+            detail: "Ollama running, but 0 models pulled. Pull qwen2.5-coder:3b or gemma3:4b.",
+          });
+        } else {
+          const chatRes = await fetch("http://127.0.0.1:11434/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(25000),
+            body: JSON.stringify({
+              model: testModel,
+              stream: false,
+              keep_alive: "10m",
+              options: { num_predict: 12 },
+              messages: [{ role: "user", content: "Reply with OK" }],
+            }),
+          });
+          if (!chatRes.ok) {
+            results.push({
+              name: "Local Ollama",
+              ok: false,
+              detail: `${testModel} returned HTTP ${chatRes.status}`,
+            });
+          } else {
+            const chatJson = (await chatRes.json()) as {
+              message?: { content?: string };
+            };
+            results.push({
+              name: "Local Ollama",
+              ok: true,
+              detail: `${testModel} responded in ${Date.now() - tOllama}ms: "${(chatJson.message?.content ?? "").trim().slice(0, 40)}"`,
+            });
+          }
+        }
+      }
+    } catch (err) {
+      results.push({
+        name: "Local Ollama",
+        ok: false,
+        detail: err instanceof Error ? err.message : "Ollama test failed",
+      });
+    }
+
+    // 3. Whisper check
+    const modelPaths = [
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
+    ];
+    const hasModel = modelPaths.some((p) => fs.existsSync(p));
+    const hasCloudVoice = Boolean(
+      settings.apiKeys.openai?.trim() ||
+        settings.apiKeys.openaiBackup?.trim() ||
+        settings.apiKeys.gemini?.trim() ||
+        settings.apiKeys.geminiBackup?.trim()
+    );
+    results.push({
+      name: "Voice Transcription",
+      ok: hasModel || hasCloudVoice,
+      detail: hasModel
+        ? "Local Whisper model ready offline"
+        : hasCloudVoice
+          ? "Using Gemini/OpenAI cloud audio transcription"
+          : "No local Whisper model or Gemini/OpenAI key found",
+    });
+
+    return results;
   });
 
   ipcMain.handle("updater:get-state", () => updateState);

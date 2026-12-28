@@ -11,6 +11,7 @@ export type ProviderId =
 
 export interface ShortcutMap {
   toggleHud: string;
+  toggleMouse: string;
   scrollUp: string;
   scrollDown: string;
   scrollLeft: string;
