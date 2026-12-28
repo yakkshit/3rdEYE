@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-28
+
+### Fixed
+- Fixed `TypeError: Object has been destroyed` on app quit by guarding `webContents.send()` with `safeSend()`.
+- Switched macOS default global shortcuts to `Cmd+Option` (`CommandOrControl+Alt`) so they don't conflict with macOS Spaces/Mission Control `Ctrl+Option+Arrows`.
+- Lowered default HUD opacity to `52%` with lighter blur (`5px`) so the background screen remains clearly visible, and added a live **HUD Transparency** slider in Settings.
+
 ## [0.1.5] - 2026-12-28
 
 ### Fixed

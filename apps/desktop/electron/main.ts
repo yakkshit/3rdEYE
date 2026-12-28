@@ -35,7 +35,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   model: "qwen2.5-coder:7b",
   liveModeEnabled: true,
   frozen: false,
-  hudOpacity: 0.88,
+  hudOpacity: 0.52,
   autoUpdate: true,
   includeAudioInFriendShare: false,
   tunnelProvider: "cloudflared",
@@ -67,12 +67,22 @@ function loadSettings(): AppSettings {
   }
 }
 
+function safeSend(
+  win: BrowserWindow | null,
+  channel: string,
+  ...args: unknown[]
+): void {
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    win.webContents.send(channel, ...args);
+  }
+}
+
 function saveSettings(next: AppSettings): void {
   settings = next;
   fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
   fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), "utf-8");
-  hudWindow?.webContents.send("settings:updated", settings);
-  settingsWindow?.webContents.send("settings:updated", settings);
+  safeSend(hudWindow, "settings:updated", settings);
+  safeSend(settingsWindow, "settings:updated", settings);
 }
 
 function getAppUrl(hashRoute: string): string {
@@ -161,11 +171,11 @@ function registerShortcuts(): void {
   });
 
   globalShortcut.register(s.scrollUp, () => {
-    hudWindow?.webContents.send("hud:scroll", -140);
+    safeSend(hudWindow, "hud:scroll", -140);
   });
 
   globalShortcut.register(s.scrollDown, () => {
-    hudWindow?.webContents.send("hud:scroll", 140);
+    safeSend(hudWindow, "hud:scroll", 140);
   });
 
   globalShortcut.register(s.moveUp, () => moveHud(0, -40));
@@ -174,7 +184,7 @@ function registerShortcuts(): void {
   globalShortcut.register(s.moveRight, () => moveHud(40, 0));
 
   globalShortcut.register(s.captureAndSolve, () => {
-    hudWindow?.webContents.send("hud:solve-now");
+    safeSend(hudWindow, "hud:solve-now");
     void liveEngine?.solve("manual");
   });
 
@@ -227,8 +237,8 @@ function createTray(): void {
 
 function broadcastUpdateState(next: Partial<UpdateState>): void {
   updateState = { ...updateState, ...next, currentVersion: app.getVersion() };
-  settingsWindow?.webContents.send("updater:state", updateState);
-  hudWindow?.webContents.send("updater:state", updateState);
+  safeSend(settingsWindow, "updater:state", updateState);
+  safeSend(hudWindow, "updater:state", updateState);
 }
 
 async function checkForUpdates(): Promise<UpdateState> {
@@ -384,15 +394,15 @@ app.whenReady().then(() => {
   settings = loadSettings();
   liveEngine = new LiveContextEngine(
     () => settings,
-    (event) => hudWindow?.webContents.send("live:result", event),
-    (msg) => hudWindow?.webContents.send("live:status", msg)
+    (event) => safeSend(hudWindow, "live:result", event),
+    (msg) => safeSend(hudWindow, "live:status", msg)
   );
   friendServer = new FriendShareServer(
     async () => (await liveEngine?.captureScreenBase64())?.base64 ?? null,
-    (msg) => hudWindow?.webContents.send("friend:note", msg),
+    (msg) => safeSend(hudWindow, "friend:note", msg),
     (state) => {
-      settingsWindow?.webContents.send("friend:state-updated", state);
-      hudWindow?.webContents.send("friend:state-updated", state);
+      safeSend(settingsWindow, "friend:state-updated", state);
+      safeSend(hudWindow, "friend:state-updated", state);
     }
   );
   registerIpcHandlers();

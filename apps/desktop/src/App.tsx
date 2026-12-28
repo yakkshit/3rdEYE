@@ -11,7 +11,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   model: "qwen2.5-coder:7b",
   liveModeEnabled: true,
   frozen: false,
-  hudOpacity: 0.88,
+  hudOpacity: 0.52,
   autoUpdate: true,
   includeAudioInFriendShare: false,
   tunnelProvider: "cloudflared",
