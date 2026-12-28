@@ -110,6 +110,7 @@ const api = {
   askAudio: (): Promise<void> => ipcRenderer.invoke("live:ask-audio"),
   onLiveResult: (
     cb: (ev: {
+      id?: string;
       text: string;
       providerUsed: string;
       modelUsed: string;
@@ -121,6 +122,7 @@ const api = {
     const handler = (
       _e: Electron.IpcRendererEvent,
       ev: {
+        id?: string;
         text: string;
         providerUsed: string;
         modelUsed: string;
