@@ -126,7 +126,7 @@ export class LiveContextEngine {
 
   async captureScreenBase64(): Promise<{ base64: string; hash: string } | null> {
     const now = Date.now();
-    if (this.latestFrameBase64 && now - this.lastCaptureAt < 400) {
+    if (this.latestFrameBase64 && now - this.lastCaptureAt < 1200) {
       return { base64: this.latestFrameBase64, hash: this.lastFrameHash };
     }
 
@@ -134,8 +134,8 @@ export class LiveContextEngine {
     const sources = await desktopCapturer.getSources({
       types: ["screen"],
       thumbnailSize: {
-        width: Math.min(1440, primary.size.width),
-        height: Math.min(900, primary.size.height),
+        width: Math.min(1280, primary.size.width),
+        height: Math.min(720, primary.size.height),
       },
     });
 
@@ -158,7 +158,7 @@ export class LiveContextEngine {
       return null;
     }
 
-    const jpeg = img.toJPEG(74);
+    const jpeg = img.toJPEG(65);
     if (jpeg.length === 0) return null;
 
     const base64 = jpeg.toString("base64");
@@ -203,9 +203,15 @@ export class LiveContextEngine {
     }, 32000);
 
     try {
+      const hasCloudKey = Boolean(
+        settings.apiKeys.gemini?.trim() ||
+          settings.apiKeys.claude?.trim() ||
+          settings.apiKeys.openai?.trim()
+      );
       if (
         this.ensureOllama &&
-        (settings.provider === "auto" || settings.provider === "ollama")
+        (settings.provider === "ollama" ||
+          (settings.provider === "auto" && !hasCloudKey))
       ) {
         await this.ensureOllama();
       }

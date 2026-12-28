@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-28
+
+### Fixed & Improved
+- **Reliable Mode Switching (`Interview` / `Duo` / `General`)**: Fixed `autoShowDuo` locking the HUD in Duo view after receiving a friend note/frame, simplified `cycleMode` to cycle cleanly across `interview → duo → general`, and added a **Switch Mode** submenu to the system tray.
+- **Much Faster Duo & Auto Responses**: `AutoModeRouter` now probes providers lazily (eliminating 1–2s of sequential CLI/Ollama checks before calling Gemini/Claude/OpenAI), skips `ensureOllama()` when cloud keys are active, caches Ollama `/api/tags` + keeps models warm (`keep_alive: "10m"`), and uses a 1.2s shared `1280×720` JPEG cache in Duo mode.
+
 ## [0.2.9] - 2026-12-28
 
 ### Added & Improved

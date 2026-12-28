@@ -30,6 +30,10 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [autoShowDuo, setAutoShowDuo] = useState<boolean>(false);
 
   useEffect(() => {
+    setAutoShowDuo(false);
+  }, [settings.mode]);
+
+  useEffect(() => {
     if (!window.thirdEye) return;
     const unsubScroll = window.thirdEye.onHudScroll((deltaY) => {
       scrollRef.current?.scrollBy({ top: deltaY, behavior: "smooth" });

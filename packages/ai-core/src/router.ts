@@ -12,17 +12,19 @@ export class AutoModeRouter {
     this.adapters.set(adapter.id, adapter);
   }
 
-  async resolveOrder(preferred: ProviderId): Promise<ProviderAdapter[]> {
-    const order: Exclude<ProviderId, "auto">[] =
-      preferred === "auto"
-        ? ["gemini", "claude", "openai", "claude-cli", "codex-cli", "ollama"]
-        : [
-            preferred,
-            ...(["ollama", "gemini", "claude", "openai"] as const).filter(
-              (id) => id !== preferred
-            ),
-          ];
+  private getOrderedIds(preferred: ProviderId): Exclude<ProviderId, "auto">[] {
+    return preferred === "auto"
+      ? ["gemini", "claude", "openai", "claude-cli", "codex-cli", "ollama"]
+      : [
+          preferred,
+          ...(["ollama", "gemini", "claude", "openai"] as const).filter(
+            (id) => id !== preferred
+          ),
+        ];
+  }
 
+  async resolveOrder(preferred: ProviderId): Promise<ProviderAdapter[]> {
+    const order = this.getOrderedIds(preferred);
     const available: ProviderAdapter[] = [];
     for (const id of order) {
       const adapter = this.adapters.get(id);
@@ -37,20 +39,27 @@ export class AutoModeRouter {
     preferred: ProviderId,
     input: LiveContextInput
   ): Promise<AIStreamChunk> {
-    const candidates = await this.resolveOrder(preferred);
-    if (candidates.length === 0) {
-      throw new Error(
-        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
-      );
-    }
-
+    const order = this.getOrderedIds(preferred);
     let lastError: unknown;
-    for (const adapter of candidates) {
+    let anyAvailable = false;
+
+    for (const id of order) {
+      const adapter = this.adapters.get(id);
+      if (!adapter || !(await adapter.isAvailable().catch(() => false))) {
+        continue;
+      }
+      anyAvailable = true;
       try {
         return await adapter.generate(input);
       } catch (error) {
         lastError = error;
       }
+    }
+
+    if (!anyAvailable) {
+      throw new Error(
+        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+      );
     }
 
     throw lastError instanceof Error
@@ -63,15 +72,16 @@ export class AutoModeRouter {
     input: LiveContextInput,
     onChunk: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
-    const candidates = await this.resolveOrder(preferred);
-    if (candidates.length === 0) {
-      throw new Error(
-        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
-      );
-    }
-
+    const order = this.getOrderedIds(preferred);
     let lastError: unknown;
-    for (const adapter of candidates) {
+    let anyAvailable = false;
+
+    for (const id of order) {
+      const adapter = this.adapters.get(id);
+      if (!adapter || !(await adapter.isAvailable().catch(() => false))) {
+        continue;
+      }
+      anyAvailable = true;
       try {
         if (adapter.generateStream) {
           return await adapter.generateStream(input, onChunk);
@@ -82,6 +92,12 @@ export class AutoModeRouter {
       } catch (error) {
         lastError = error;
       }
+    }
+
+    if (!anyAvailable) {
+      throw new Error(
+        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+      );
     }
 
     throw lastError instanceof Error
