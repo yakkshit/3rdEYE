@@ -109,9 +109,45 @@ export class FriendShareServer {
       proc.stdout.on("data", onData);
       proc.stderr.on("data", onData);
       proc.on("error", () => {
+        this.startLocalhostRun();
+      });
+    } catch {
+      this.startLocalhostRun();
+    }
+  }
+
+  private startLocalhostRun(): void {
+    try {
+      const proc = spawn("ssh", [
+        "-o",
+        "StrictHostKeyChecking=no",
+        "-o",
+        "ServerAliveInterval=30",
+        "-R",
+        `80:127.0.0.1:${this.port}`,
+        "nokey@localhost.run",
+      ]);
+      this.tunnelProc = proc;
+
+      const onData = (chunk: Buffer) => {
+        const text = chunk.toString();
+        const match = text.match(/https:\/\/[a-z0-9.-]+\.(?:lhr\.life|localhost\.run)/i);
+        if (match) {
+          this.state = {
+            ...this.state,
+            publicUrl: `${match[0]}/?token=${this.token}`,
+            error: undefined,
+          };
+          this.onStateChange(this.state);
+        }
+      };
+
+      proc.stdout.on("data", onData);
+      proc.stderr.on("data", onData);
+      proc.on("error", () => {
         this.state = {
           ...this.state,
-          error: "cloudflared not found — LAN URL is still active on same Wi-Fi.",
+          error: "Tunnel unavailable — LAN URL is still active on same Wi-Fi.",
         };
         this.onStateChange(this.state);
       });
