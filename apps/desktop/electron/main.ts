@@ -246,8 +246,8 @@ function registerShortcuts(): void {
   });
 
   globalShortcut.register(s.cycleMode, () => {
-    const order: HudMode[] = ["interview", "duo", "general"];
-    const idx = order.indexOf(settings.mode === "friend" ? "duo" : settings.mode);
+    const order: HudMode[] = ["interview", "duo", "friend", "general"];
+    const idx = order.indexOf(settings.mode);
     const nextMode = order[(idx + 1) % order.length] ?? "interview";
     saveSettings({ ...settings, mode: nextMode });
   });
@@ -277,6 +277,10 @@ function createTray(): void {
           {
             label: "Duo Mode (Friend + AI)",
             click: () => saveSettings({ ...settings, mode: "duo" }),
+          },
+          {
+            label: "Friend Mode (Screen + Chat)",
+            click: () => saveSettings({ ...settings, mode: "friend" }),
           },
           {
             label: "General Mode",
