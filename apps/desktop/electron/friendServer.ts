@@ -23,6 +23,7 @@ export class FriendShareServer {
   private state: FriendShareState = { active: false };
   private token = "";
   private port = 0;
+  private audioClients = new Set<http.ServerResponse>();
 
   constructor(
     private readonly getLatestFrame: () => Promise<string | null>,
@@ -64,6 +65,10 @@ export class FriendShareServer {
   }
 
   stop(): FriendShareState {
+    for (const client of this.audioClients) {
+      client.end();
+    }
+    this.audioClients.clear();
     this.tunnelProc?.kill();
     this.tunnelProc = null;
     this.server?.close();
@@ -71,6 +76,13 @@ export class FriendShareServer {
     this.state = { active: false };
     this.onStateChange(this.state);
     return this.state;
+  }
+
+  pushAudioChunk(base64Chunk: string): void {
+    const payload = `data: ${base64Chunk}\n\n`;
+    for (const client of this.audioClients) {
+      client.write(payload);
+    }
   }
 
   private startCloudflared(): void {
@@ -164,6 +176,17 @@ export class FriendShareServer {
       }
       res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
       res.end(Buffer.from(base64, "base64"));
+      return;
+    }
+
+    if (url.pathname === "/audio-stream") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      this.audioClients.add(res);
+      req.on("close", () => this.audioClients.delete(res));
       return;
     }
 

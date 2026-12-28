@@ -332,6 +332,19 @@ function registerIpcHandlers(): void {
     };
   });
 
+  ipcMain.handle("ollama:pull", async (_e, modelName: string) => {
+    try {
+      await execAsync(`ollama pull ${modelName}`, { timeout: 300000 });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        manualCommand: `ollama pull ${modelName}`,
+        error: err instanceof Error ? err.message : "Failed to pull model",
+      };
+    }
+  });
+
   ipcMain.handle("updater:get-state", () => updateState);
   ipcMain.handle("updater:check", () => checkForUpdates());
   ipcMain.handle("updater:download", async () => {
@@ -352,6 +365,11 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle("friend:stop", () => friendServer?.stop());
   ipcMain.handle("friend:state", () => friendServer?.getState());
+  ipcMain.handle("friend:push-audio", (_e, base64Chunk: string) => {
+    if (settings.includeAudioInFriendShare) {
+      friendServer?.pushAudioChunk(base64Chunk);
+    }
+  });
 }
 
 app.whenReady().then(() => {

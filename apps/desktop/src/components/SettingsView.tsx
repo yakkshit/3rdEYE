@@ -130,11 +130,31 @@ export function SettingsView({
                 <code>{hw.recommendation.whisperModel}</code>)
               </div>
               <div style={{ color: "#a1a1aa", fontSize: 12 }}>{hw.recommendation.reason}</div>
-              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4 }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
                 {hw.ollamaInstalled ? (
-                  <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6 }}>
-                    <CheckCircle2 size={15} /> Ollama is installed
-                  </span>
+                  <>
+                    <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6 }}>
+                      <CheckCircle2 size={15} /> Ollama is installed
+                    </span>
+                    <button
+                      style={primaryBtnStyle}
+                      onClick={() => {
+                        setInstallMsg(`Pulling ${hw.recommendation.textModel}...`);
+                        void window.thirdEye
+                          ?.pullOllamaModel(hw.recommendation.textModel)
+                          .then((r) => {
+                            if (r.ok) {
+                              setInstallMsg(`Pulled ${hw.recommendation.textModel} successfully!`);
+                            } else {
+                              setInstallMsg(r.error ?? "Run manually:");
+                              if (r.manualCommand) setManualCmds([r.manualCommand]);
+                            }
+                          });
+                      }}
+                    >
+                      Pull {hw.recommendation.textModel}
+                    </button>
+                  </>
                 ) : (
                   <button style={primaryBtnStyle} onClick={() => void handleInstallOllama()}>
                     Install Ollama Automatically
@@ -223,6 +243,19 @@ export function SettingsView({
             <span>Friend Mode &amp; Duo Sharing</span>
           </div>
           <div style={{ marginTop: 10, display: "grid", gap: 10, fontSize: 13 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#d4d4d8" }}>
+              <input
+                type="checkbox"
+                checked={settings.includeAudioInFriendShare}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    includeAudioInFriendShare: e.target.checked,
+                  })
+                }
+              />
+              Allow friend to optionally listen to host voice audio
+            </label>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {!friendState.active ? (
                 <button
