@@ -288,8 +288,25 @@ function MarkdownTextBlocks({ text }: { text: string }) {
   return <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{nodes}</div>;
 }
 
+function formatLatexMath(expr: string): string {
+  return expr
+    .replace(/\\log/g, "log")
+    .replace(/\\times/g, "×")
+    .replace(/\\cdot/g, "·")
+    .replace(/\\le/g, "≤")
+    .replace(/\\ge/g, "≥")
+    .replace(/\\neq/g, "≠")
+    .replace(/\\rightarrow|\\to/g, "→")
+    .replace(/\\approx/g, "≈")
+    .replace(/\\infty/g, "∞")
+    .replace(/\\([a-zA-Z]+)/g, "$1")
+    .trim();
+}
+
 function renderInline(text: string): React.ReactNode[] {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g);
+  const parts = text.split(
+    /(`[^`]+`|\$\$[^$]+\$\$|\$[^$\n]+\$|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g
+  );
   return parts.map((part, i) => {
     if (part.startsWith("`") && part.endsWith("`")) {
       return (
@@ -305,6 +322,27 @@ function renderInline(text: string): React.ReactNode[] {
           }}
         >
           {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (
+      (part.startsWith("$$") && part.endsWith("$$") && part.length > 4) ||
+      (part.startsWith("$") && part.endsWith("$") && part.length > 2)
+    ) {
+      const inner = part.startsWith("$$") ? part.slice(2, -2) : part.slice(1, -1);
+      return (
+        <code
+          key={i}
+          style={{
+            background: "rgba(16, 185, 129, 0.14)",
+            padding: "1px 5px",
+            borderRadius: 4,
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            fontSize: 12,
+            color: "#a7f3d0",
+          }}
+        >
+          {formatLatexMath(inner)}
         </code>
       );
     }

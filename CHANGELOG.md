@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.22] - 2026-12-28
+
+### Fixed & Improved
+- **Hardened macOS Panel Stealth**: Configured the HUD as a titleless `panel` (`NSPanel`) with `setWindowButtonVisibility(false)`, `setContentProtection(true)`, `skipTaskbar: true`, and `app.dock?.hide()`.
+- **Fixed `$O(1)$` LaTeX Math Rendering & Prompt**: `MarkdownView` now strips/formats `$...$` and `$$...$$` math cleanly (converting `\log`, `\times`, `\le`, `\ge`, `\rightarrow` to Unicode), and the system prompt instructs models to write plain complexity (`O(1)`, `O(n log n)`) instead of LaTeX dollar signs.
+- **Focused Continuous Follow-Ups & Duplicate Turn Guard**: `LiveContextEngine` now highlights the latest spoken utterance (`Latest Spoken Input`) so follow-up prompts extend the previous answer rather than repeating earlier turns, and `HudView` deduplicates identical consecutive turns and isolates pane scrolling (`overscrollBehavior: "contain"`).
+
 ## [0.2.21] - 2026-12-28
 
 ### Added & Improved

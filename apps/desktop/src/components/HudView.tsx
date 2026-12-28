@@ -97,6 +97,15 @@ export function HudView({ settings }: { settings: AppSettings }) {
           };
           return next;
         }
+        const last = prev[prev.length - 1];
+        if (
+          ev.done &&
+          last &&
+          last.text.trim().replace(/\s+/g, " ") ===
+            ev.text.trim().replace(/\s+/g, " ")
+        ) {
+          return prev;
+        }
         isNewTurn = true;
         return [
           ...prev.slice(-14),
@@ -481,6 +490,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
                 borderBottom: "1px solid rgba(255,255,255,0.1)",
                 background: "rgba(56, 189, 248, 0.08)",
                 overflowY: "auto",
+                overscrollBehavior: "contain",
                 display: "flex",
                 flexDirection: "column",
                 gap: 4,
@@ -514,6 +524,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
               minHeight: 0,
               padding: 12,
               overflowY: "auto",
+              overscrollBehavior: "contain",
               fontSize: 13,
               lineHeight: 1.55,
             }}
@@ -550,6 +561,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
             flex: 1,
             padding: 14,
             overflowY: "auto",
+            overscrollBehavior: "contain",
             fontSize: 13,
             lineHeight: 1.6,
           }}
