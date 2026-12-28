@@ -2,6 +2,8 @@ import type { AIStreamChunk, LiveContextInput, ProviderAdapter } from "../types.
 
 export class OllamaAdapter implements ProviderAdapter {
   readonly id = "ollama" as const;
+  private cachedModels: string[] = [];
+  private cachedAt = 0;
 
   constructor(
     private readonly baseUrl = "http://127.0.0.1:11434",
@@ -9,17 +11,31 @@ export class OllamaAdapter implements ProviderAdapter {
     private readonly visionModel = "llama3.2-vision:11b"
   ) {}
 
-  async isAvailable(): Promise<boolean> {
+  private async getInstalledModels(): Promise<string[]> {
+    const now = Date.now();
+    if (this.cachedModels.length > 0 && now - this.cachedAt < 10_000) {
+      return this.cachedModels;
+    }
     try {
       const res = await fetch(`${this.baseUrl}/api/tags`, {
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(1200),
       });
-      if (!res.ok) return false;
+      if (!res.ok) return [];
       const data = (await res.json()) as { models?: Array<{ name?: string }> };
-      return (data.models?.length ?? 0) > 0;
+      const models = (data.models ?? [])
+        .map((m) => m.name ?? "")
+        .filter(Boolean);
+      this.cachedModels = models;
+      this.cachedAt = now;
+      return models;
     } catch {
-      return false;
+      return [];
     }
+  }
+
+  async isAvailable(): Promise<boolean> {
+    const models = await this.getInstalledModels();
+    return models.length > 0;
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
@@ -30,22 +46,7 @@ export class OllamaAdapter implements ProviderAdapter {
     input: LiveContextInput,
     onChunk?: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
-    let installed: string[] = [];
-    try {
-      const tagsRes = await fetch(`${this.baseUrl}/api/tags`, {
-        signal: AbortSignal.timeout(1500),
-      });
-      if (tagsRes.ok) {
-        const tags = (await tagsRes.json()) as {
-          models?: Array<{ name?: string }>;
-        };
-        installed = (tags.models ?? [])
-          .map((m) => m.name ?? "")
-          .filter(Boolean);
-      }
-    } catch {
-      // ignore tag probe errors
-    }
+    const installed = await this.getInstalledModels();
 
     const hasModel = (name: string) =>
       installed.some((m) => m === name || m.startsWith(`${name.split(":")[0]}:`));
@@ -77,6 +78,11 @@ export class OllamaAdapter implements ProviderAdapter {
       body: JSON.stringify({
         model: activeModel,
         stream: shouldStream,
+        keep_alive: "10m",
+        options: {
+          num_predict: 700,
+          temperature: 0.2,
+        },
         messages: [
           ...(input.systemPrompt
             ? [{ role: "system", content: input.systemPrompt }]
