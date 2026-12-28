@@ -4,7 +4,7 @@ import {
   type AppSettings,
   type HudMode,
 } from "@3rdeye/shared";
-import { Eye, Radio, Sparkles, Users, ShieldCheck } from "lucide-react";
+import { Eye, PauseCircle, Radio, Sparkles, Users, ShieldCheck } from "lucide-react";
 import { useVoiceContext } from "../hooks/useVoiceContext";
 
 const MODE_META: Record<HudMode, { label: string; badge: string }> = {
@@ -16,7 +16,7 @@ const MODE_META: Record<HudMode, { label: string; badge: string }> = {
 
 export function HudView({ settings }: { settings: AppSettings }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { listening } = useVoiceContext(settings.liveModeEnabled);
+  const { listening } = useVoiceContext(settings.liveModeEnabled && !settings.frozen);
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
   );
@@ -98,13 +98,19 @@ export function HudView({ settings }: { settings: AppSettings }) {
           </span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#a1a1aa" }}>
-          <ShieldCheck size={13} color="#34d399" />
-          <span style={{ fontSize: 11 }}>
-            {settings.liveModeEnabled
-              ? listening
-                ? "Live + Mic"
-                : "Live Screen"
-              : "Manual"}{" "}
+          {settings.frozen ? (
+            <PauseCircle size={13} color="#fbbf24" />
+          ) : (
+            <ShieldCheck size={13} color="#34d399" />
+          )}
+          <span style={{ fontSize: 11, color: settings.frozen ? "#fbbf24" : undefined }}>
+            {settings.frozen
+              ? "Frozen (0% bg)"
+              : settings.liveModeEnabled
+                ? listening
+                  ? "Live + Mic"
+                  : "Live Screen"
+                : "Manual"}{" "}
             • {settings.provider}
           </span>
         </div>

@@ -6,10 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Added
-- Local Voice Activity Detection (VAD) + live speech transcript hook feeding the rolling 3-minute context window.
-- Interactive keyboard shortcut tester and live mic toggle in Settings & Onboarding.
-- Automated `RELEASE_NOTES.md` generation in the GitHub Release workflow.
+- **Freeze / Pause Toggle (`Ctrl+Alt+F` / `⌃⌥F`)**: Pauses background screen-diff polling and microphone listening to save battery, CPU, and API usage while keeping one-shot manual solve (`Ctrl+Alt+Enter`) available.
+- **Frozen HUD Indicator & Settings Toggle**: Shows `Frozen (0% bg)` in the HUD header and a Freeze toggle in Settings.
 
 ## [0.1.0] - 2026-12-28
 

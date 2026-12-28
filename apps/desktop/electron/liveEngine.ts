@@ -101,7 +101,7 @@ export class LiveContextEngine {
 
   private async tick(): Promise<void> {
     const settings = this.getSettings();
-    if (!settings.liveModeEnabled || this.solving) return;
+    if (settings.frozen || !settings.liveModeEnabled || this.solving) return;
     if (settings.mode !== "interview" && settings.mode !== "duo") return;
 
     const now = Date.now();
