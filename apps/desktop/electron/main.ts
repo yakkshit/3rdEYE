@@ -105,6 +105,9 @@ function saveSettings(next: AppSettings): void {
   settings = next;
   fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
   fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), "utf-8");
+  if (hudWindow && !hudWindow.isDestroyed()) {
+    hudWindow.setOpacity(Math.min(1, Math.max(0.1, settings.hudOpacity)));
+  }
   safeSend(hudWindow, "settings:updated", settings);
   safeSend(settingsWindow, "settings:updated", settings);
 }
@@ -146,6 +149,7 @@ function createHudWindow(): void {
   // Click-through: mouse stays on the real-time screen underneath
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
   hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  hudWindow.setOpacity(Math.min(1, Math.max(0.1, settings.hudOpacity)));
 
   hudWindow.loadURL(getAppUrl("/hud"));
 }
@@ -218,6 +222,16 @@ function registerShortcuts(): void {
 
   globalShortcut.register(s.toggleFreeze, () => {
     saveSettings({ ...settings, frozen: !settings.frozen });
+  });
+
+  globalShortcut.register(s.opacityUp, () => {
+    const next = Math.min(0.95, Number((settings.hudOpacity + 0.08).toFixed(2)));
+    saveSettings({ ...settings, hudOpacity: next });
+  });
+
+  globalShortcut.register(s.opacityDown, () => {
+    const next = Math.max(0.1, Number((settings.hudOpacity - 0.08).toFixed(2)));
+    saveSettings({ ...settings, hudOpacity: next });
   });
 
   globalShortcut.register(s.cycleMode, () => {
