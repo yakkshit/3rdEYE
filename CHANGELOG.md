@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-28
+
+### Added & Fixed
+- **Markdown + Code Block Rendering**: Added `MarkdownView` in the HUD to render headings, bullet lists, inline code, bold text, and syntax-bordered code blocks cleanly.
+- **Live Animated HUD Header & Mic Ticker**: Added pulsing waveform bars (`Listening + Screen`, `Processing...`, `Frozen`) and a live microphone transcript ticker in the HUD header.
+- **Fixed Ollama `404` on `/api/chat`**: `OllamaAdapter.isAvailable()` now verifies at least one model is pulled in `/api/tags` before routing.
+
 ## [0.2.7] - 2026-12-28
 
 ### Fixed

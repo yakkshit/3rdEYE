@@ -6,6 +6,7 @@ import {
 } from "@3rdeye/shared";
 import { Eye, PauseCircle, Radio, Sparkles, Users, ShieldCheck } from "lucide-react";
 import { useVoiceContext } from "../hooks/useVoiceContext";
+import { MarkdownView } from "./MarkdownView";
 
 const MODE_META: Record<HudMode, { label: string; badge: string }> = {
   interview: { label: "Interview Mode", badge: "Live Context" },
@@ -16,7 +17,10 @@ const MODE_META: Record<HudMode, { label: string; badge: string }> = {
 
 export function HudView({ settings }: { settings: AppSettings }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { listening } = useVoiceContext(settings.liveModeEnabled && !settings.frozen);
+  const { listening, lastPhrase } = useVoiceContext(
+    settings.liveModeEnabled && !settings.frozen
+  );
+  const [isProcessing, setIsProcessing] = useState(false);
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
   );
@@ -32,14 +36,21 @@ export function HudView({ settings }: { settings: AppSettings }) {
       scrollRef.current?.scrollBy({ top: deltaY, behavior: "smooth" });
     });
     const unsubSolve = window.thirdEye.onSolveNow(() => {
+      setIsProcessing(true);
       setStatusNote("Capturing screen & rolling audio transcript...");
     });
     const unsubResult = window.thirdEye.onLiveResult((ev) => {
+      setIsProcessing(false);
       setAiResponse(ev.text);
       setActiveModelLabel(`${ev.providerUsed}/${ev.modelUsed}`);
       setStatusNote(`Updated (${ev.trigger})`);
     });
     const unsubStatus = window.thirdEye.onLiveStatus((msg) => {
+      if (msg.toLowerCase().includes("capturing") || msg.toLowerCase().includes("analyzing")) {
+        setIsProcessing(true);
+      } else if (msg.toLowerCase().includes("error") || msg.toLowerCase().includes("unavailable")) {
+        setIsProcessing(false);
+      }
       setStatusNote(msg);
     });
     const unsubFriend = window.thirdEye.onFriendNote((msg) => {
@@ -108,21 +119,47 @@ export function HudView({ settings }: { settings: AppSettings }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#a1a1aa" }}>
           {settings.frozen ? (
             <PauseCircle size={13} color="#fbbf24" />
+          ) : isProcessing || listening ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+              <span className="hud-wave-bar" style={{ animationDelay: "0ms" }} />
+              <span className="hud-wave-bar" style={{ animationDelay: "180ms" }} />
+              <span className="hud-wave-bar" style={{ animationDelay: "360ms" }} />
+            </span>
           ) : (
             <ShieldCheck size={13} color="#34d399" />
           )}
-          <span style={{ fontSize: 11, color: settings.frozen ? "#fbbf24" : undefined }}>
+          <span style={{ fontSize: 11, color: settings.frozen ? "#fbbf24" : isProcessing ? "#38bdf8" : undefined }}>
             {settings.frozen
               ? "Frozen (0% bg)"
-              : settings.liveModeEnabled
-                ? listening
-                  ? "Live + Mic"
-                  : "Live Screen"
-                : "Manual"}{" "}
+              : isProcessing
+                ? "Processing..."
+                : settings.liveModeEnabled
+                  ? listening
+                    ? "Listening + Screen"
+                    : "Live Screen"
+                  : "Manual"}{" "}
             • {settings.provider}
           </span>
         </div>
       </div>
+
+      {/* Live Audio Transcript Ticker */}
+      {lastPhrase && !settings.frozen && (
+        <div
+          style={{
+            padding: "5px 14px",
+            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            background: "rgba(16, 185, 129, 0.08)",
+            fontSize: 11,
+            color: "#a7f3d0",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          Mic: &ldquo;{lastPhrase}&rdquo;
+        </div>
+      )}
 
       {/* Main Content Area */}
       {settings.mode === "duo" || settings.mode === "friend" || autoShowDuo ? (
@@ -210,9 +247,11 @@ export function HudView({ settings }: { settings: AppSettings }) {
               <Sparkles size={13} color="#10b981" />
               <span>AI Responses ({activeModelLabel})</span>
             </div>
-            <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", color: "#e4e4e7" }}>
-              {aiResponse || statusNote}
-            </pre>
+            {aiResponse ? (
+              <MarkdownView content={aiResponse} />
+            ) : (
+              <p style={{ margin: 0, color: "#d4d4d8" }}>{statusNote}</p>
+            )}
           </div>
         </div>
       ) : (
@@ -243,10 +282,10 @@ export function HudView({ settings }: { settings: AppSettings }) {
             <p style={{ margin: 0, color: "#a1a1aa" }}>
               General Mode is on the roadmap for autonomous desktop &amp; meeting copilot workflows.
             </p>
+          ) : aiResponse ? (
+            <MarkdownView content={aiResponse} />
           ) : (
-            <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", color: "#e4e4e7" }}>
-              {aiResponse || statusNote}
-            </pre>
+            <p style={{ margin: 0, color: "#e4e4e7" }}>{statusNote}</p>
           )}
         </div>
       )}
