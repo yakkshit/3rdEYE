@@ -14,6 +14,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   moveRight: "Control+Alt+Shift+Right",
   captureAndSolve: "Control+Alt+Return",
   toggleLiveMode: "Control+Alt+L",
+  toggleFreeze: "Control+Alt+F",
   cycleMode: "Control+Alt+M",
 };
 
@@ -54,6 +55,12 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
     label: "Live",
     displayMac: "⌃⌥L",
     displayWin: "Ctrl+Alt+L",
+  },
+  {
+    key: "toggleFreeze",
+    label: "Freeze",
+    displayMac: "⌃⌥F",
+    displayWin: "Ctrl+Alt+F",
   },
   {
     key: "cycleMode",

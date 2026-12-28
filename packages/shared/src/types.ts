@@ -19,6 +19,7 @@ export interface ShortcutMap {
   moveRight: string;
   captureAndSolve: string;
   toggleLiveMode: string;
+  toggleFreeze: string;
   cycleMode: string;
 }
 
@@ -62,6 +63,7 @@ export interface AppSettings {
   provider: ProviderId;
   model: string;
   liveModeEnabled: boolean;
+  frozen: boolean;
   hudOpacity: number;
   autoUpdate: boolean;
   includeAudioInFriendShare: boolean;

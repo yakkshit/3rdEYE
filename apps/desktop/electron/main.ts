@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   provider: "auto",
   model: "qwen2.5-coder:7b",
   liveModeEnabled: true,
+  frozen: false,
   hudOpacity: 0.88,
   autoUpdate: true,
   includeAudioInFriendShare: false,
@@ -179,6 +180,10 @@ function registerShortcuts(): void {
 
   globalShortcut.register(s.toggleLiveMode, () => {
     saveSettings({ ...settings, liveModeEnabled: !settings.liveModeEnabled });
+  });
+
+  globalShortcut.register(s.toggleFreeze, () => {
+    saveSettings({ ...settings, frozen: !settings.frozen });
   });
 
   globalShortcut.register(s.cycleMode, () => {

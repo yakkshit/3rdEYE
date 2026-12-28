@@ -221,6 +221,16 @@ export function SettingsView({
             />
             Enable Local Live Mode (auto screen-diff + voice transcript context)
           </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 13, color: "#fbbf24" }}>
+            <input
+              type="checkbox"
+              checked={settings.frozen}
+              onChange={(e) =>
+                void onSave({ ...settings, frozen: e.target.checked })
+              }
+            />
+            Freeze Background Capture (pauses screen-diff &amp; mic to save battery/API; Ctrl+Alt+F)
+          </label>
           <div
             style={{
               marginTop: 10,

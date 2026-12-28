@@ -10,6 +10,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   provider: "auto",
   model: "qwen2.5-coder:7b",
   liveModeEnabled: true,
+  frozen: false,
   hudOpacity: 0.88,
   autoUpdate: true,
   includeAudioInFriendShare: false,
