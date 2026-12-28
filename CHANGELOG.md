@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
+### Fixed
+- Added `actions/checkout@v4` to the `publish-release` job in `.github/workflows/release.yml` so `CHANGELOG.md`, `RELEASE_NOTES.md`, and `README.md` are attached alongside the `.dmg` and `.exe` installers.
+
 ## [0.1.1] - 2026-12-28
 
 ### Added
