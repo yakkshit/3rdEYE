@@ -31,16 +31,20 @@ export async function transcribeAudioChunk(
   const localText = await tryLocalWhisper(wavBase64);
   if (localText) return cleanTranscript(localText);
 
-  // 2. OpenAI Whisper API
-  if (settings.apiKeys.openai?.trim()) {
-    const text = await tryOpenAiWhisper(wavBase64, settings.apiKeys.openai.trim());
-    if (text) return cleanTranscript(text);
+  // 2. OpenAI Whisper API (primary + backup)
+  for (const key of [settings.apiKeys.openai, settings.apiKeys.openaiBackup]) {
+    if (key?.trim()) {
+      const text = await tryOpenAiWhisper(wavBase64, key.trim());
+      if (text) return cleanTranscript(text);
+    }
   }
 
-  // 3. Gemini native audio understanding
-  if (settings.apiKeys.gemini?.trim()) {
-    const text = await tryGeminiAudio(wavBase64, settings.apiKeys.gemini.trim());
-    if (text) return cleanTranscript(text);
+  // 3. Gemini native audio understanding (primary + backup)
+  for (const key of [settings.apiKeys.gemini, settings.apiKeys.geminiBackup]) {
+    if (key?.trim()) {
+      const text = await tryGeminiAudio(wavBase64, key.trim());
+      if (text) return cleanTranscript(text);
+    }
   }
 
   return "";

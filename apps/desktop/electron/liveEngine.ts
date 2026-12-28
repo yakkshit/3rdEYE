@@ -106,10 +106,13 @@ export class LiveContextEngine {
     if (settings.frozen || !settings.liveModeEnabled) return;
 
     this.transcribing = true;
+    this.onStatus("Transcribing audio...");
     try {
       const text = await transcribeAudioChunk(wavBase64, settings);
       if (text) {
         this.appendTranscript(text);
+      } else {
+        this.onStatus("Listening");
       }
     } finally {
       this.transcribing = false;
@@ -197,7 +200,7 @@ export class LiveContextEngine {
     const settings = this.getSettings();
     const watchdog = setTimeout(() => {
       this.solving = false;
-    }, 32000);
+    }, 62000);
 
     try {
       this.onStatus(
@@ -206,8 +209,11 @@ export class LiveContextEngine {
 
       const hasCloudKey = Boolean(
         settings.apiKeys.gemini?.trim() ||
+          settings.apiKeys.geminiBackup?.trim() ||
           settings.apiKeys.claude?.trim() ||
-          settings.apiKeys.openai?.trim()
+          settings.apiKeys.claudeBackup?.trim() ||
+          settings.apiKeys.openai?.trim() ||
+          settings.apiKeys.openaiBackup?.trim()
       );
       if (
         this.ensureOllama &&
@@ -220,37 +226,31 @@ export class LiveContextEngine {
       const screenshotBase64 =
         preCapturedBase64 ?? (await this.captureScreenBase64())?.base64;
 
-      // Only run local Swift Vision OCR when using local text-only providers;
-      // Gemini/Claude/OpenAI are natively multimodal and read the screenshot directly.
-      const needsOcr =
+      const needsOcrNow =
         Boolean(screenshotBase64) &&
         process.platform === "darwin" &&
-        !settings.apiKeys.gemini &&
-        !settings.apiKeys.claude &&
-        !settings.apiKeys.openai;
+        (settings.provider === "ollama" || !hasCloudKey);
 
-      const screenOcr = needsOcr && screenshotBase64
-        ? await extractTextOnMac(screenshotBase64)
-        : "";
+      let screenOcr =
+        needsOcrNow && screenshotBase64
+          ? await extractTextOnMac(screenshotBase64)
+          : "";
 
       const transcriptWindow = this.getTranscriptWindow();
-      const promptParts = [
+      const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? "Answer the latest spoken question or audio prompt concisely using the audio context and current screen. Give clean code and time/space complexity if technical."
-          : "Analyze the current screen and audio context. If there is a coding problem, interview question, or error, give the direct optimal solution with clean code and time/space complexity.",
-      ];
-      if (screenOcr.trim()) {
-        promptParts.push(`Extracted Screen Text:\n${screenOcr.trim().slice(0, 3500)}`);
-      }
+          ? "Answer the latest spoken question or audio prompt concisely using the audio context and current screen. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and time/space complexity."
+          : "Analyze the current screen and audio context to help the candidate crack the interview. Lead with a 1-sentence intuition to say out loud, then clean optimal code and time/space complexity + edge cases.";
+
+      const buildFullPrompt = (ocr: string) =>
+        ocr.trim()
+          ? `${basePrompt}\n\nExtracted Screen Text:\n${ocr.trim().slice(0, 3500)}`
+          : basePrompt;
 
       const router = this.buildRouter(settings);
-      const inputPayload = {
-        screenshotBase64,
-        transcriptWindow,
-        systemPrompt:
-          "You are 3rdeye, a concise real-time technical interview copilot in a transparent HUD. Respond immediately with direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
-        prompt: promptParts.join("\n\n"),
-      };
+      const systemPrompt =
+        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and time/space complexity + edge cases. Keep prose tight.";
+
       const emitChunk = (chunk: {
         text: string;
         done: boolean;
@@ -273,17 +273,30 @@ export class LiveContextEngine {
       try {
         res = await router.generateStreamWithFallback(
           settings.provider,
-          inputPayload,
+          {
+            screenshotBase64,
+            transcriptWindow,
+            systemPrompt,
+            prompt: buildFullPrompt(screenOcr),
+          },
           emitChunk
         );
       } catch (primaryErr) {
-        // If cloud/auto failed and Ollama is available locally, ensure Ollama is up and retry locally
+        // If cloud/auto failed, ensure local Ollama is running + extract OCR text for local model
         if (settings.provider === "auto" && this.ensureOllama) {
           const ok = await this.ensureOllama();
           if (ok) {
+            if (!screenOcr && screenshotBase64 && process.platform === "darwin") {
+              screenOcr = await extractTextOnMac(screenshotBase64);
+            }
             res = await router.generateStreamWithFallback(
               "ollama",
-              inputPayload,
+              {
+                screenshotBase64,
+                transcriptWindow,
+                systemPrompt,
+                prompt: buildFullPrompt(screenOcr),
+              },
               emitChunk
             );
           } else {
@@ -321,9 +334,24 @@ export class LiveContextEngine {
     router.register(
       new OllamaAdapter("http://127.0.0.1:11434", settings.model, "moondream:latest")
     );
-    router.register(new GeminiAdapter(settings.apiKeys.gemini));
-    router.register(new ClaudeAdapter(settings.apiKeys.claude));
-    router.register(new OpenAIAdapter(settings.apiKeys.openai));
+    router.register(
+      new GeminiAdapter([
+        settings.apiKeys.gemini ?? "",
+        settings.apiKeys.geminiBackup ?? "",
+      ])
+    );
+    router.register(
+      new ClaudeAdapter([
+        settings.apiKeys.claude ?? "",
+        settings.apiKeys.claudeBackup ?? "",
+      ])
+    );
+    router.register(
+      new OpenAIAdapter([
+        settings.apiKeys.openai ?? "",
+        settings.apiKeys.openaiBackup ?? "",
+      ])
+    );
     router.register(new CliAdapter("claude-cli"));
     router.register(new CliAdapter("codex-cli"));
     return router;

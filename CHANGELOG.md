@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.15] - 2026-12-28
+
+### Added & Fixed
+- **Primary + Backup API Keys (Zero-Downtime Fallback)**: Added optional Backup API keys for Gemini, Claude, and OpenAI in Settings; adapters automatically fail over from Primary → Backup → next provider → local Ollama.
+- **Fixed Local Ollama Screen Context & Speed**: Extracted macOS Swift Vision OCR whenever `ollama` is selected or used as fallback (even if cloud keys are saved), and routed OCR-equipped prompts to the fast local coding/text model instead of slow `moondream` vision.
+- **Live Transcribing Status & Interview Copilot Prompt**: The HUD header and ticker now display `Transcribing...` in real time during speech capture, and the interview prompt leads with a crisp 1-sentence intuition to say aloud followed by optimal code and complexity.
+
 ## [0.2.14] - 2026-12-28
 
 ### Improved

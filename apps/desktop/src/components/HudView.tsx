@@ -21,7 +21,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
     settings.liveModeEnabled && !settings.frozen
   );
   const [activityPhase, setActivityPhase] = useState<
-    "idle" | "processing" | "responding"
+    "idle" | "transcribing" | "processing" | "responding"
   >("idle");
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
@@ -69,9 +69,15 @@ export function HudView({ settings }: { settings: AppSettings }) {
     });
     const unsubStatus = window.thirdEye.onLiveStatus((msg) => {
       const lower = msg.toLowerCase();
-      if (lower.includes("processing")) {
+      if (lower.includes("transcribing")) {
+        setActivityPhase("transcribing");
+      } else if (lower.includes("processing")) {
         setActivityPhase("processing");
-      } else if (lower.includes("error") || lower.includes("unavailable")) {
+      } else if (
+        lower.includes("listening") ||
+        lower.includes("error") ||
+        lower.includes("unavailable")
+      ) {
         setActivityPhase("idle");
       }
       setStatusNote(msg);
@@ -158,31 +164,35 @@ export function HudView({ settings }: { settings: AppSettings }) {
               fontSize: 11,
               color: settings.frozen
                 ? "#fbbf24"
-                : activityPhase === "processing"
-                  ? "#38bdf8"
-                  : activityPhase === "responding"
-                    ? "#34d399"
-                    : undefined,
+                : activityPhase === "transcribing"
+                  ? "#a7f3d0"
+                  : activityPhase === "processing"
+                    ? "#38bdf8"
+                    : activityPhase === "responding"
+                      ? "#34d399"
+                      : undefined,
             }}
           >
             {settings.frozen
               ? "Frozen (0% bg)"
-              : activityPhase === "processing"
-                ? "Processing..."
-                : activityPhase === "responding"
-                  ? "Responding..."
-                  : settings.liveModeEnabled
-                    ? listening
-                      ? "Autonomous • Listening"
-                      : "Autonomous"
-                    : "Manual"}{" "}
+              : activityPhase === "transcribing"
+                ? "Transcribing..."
+                : activityPhase === "processing"
+                  ? "Processing..."
+                  : activityPhase === "responding"
+                    ? "Responding..."
+                    : settings.liveModeEnabled
+                      ? listening
+                        ? "Autonomous • Listening"
+                        : "Autonomous"
+                      : "Manual"}{" "}
             • {settings.provider}
           </span>
         </div>
       </div>
 
       {/* Live Audio Transcript Ticker */}
-      {lastPhrase && !settings.frozen && (
+      {(lastPhrase || activityPhase === "transcribing") && !settings.frozen && (
         <div
           style={{
             padding: "5px 14px",
@@ -195,7 +205,9 @@ export function HudView({ settings }: { settings: AppSettings }) {
             textOverflow: "ellipsis",
           }}
         >
-          Mic: &ldquo;{lastPhrase}&rdquo;
+          {activityPhase === "transcribing"
+            ? "Transcribing audio..."
+            : `Mic: "${lastPhrase}"`}
         </div>
       )}
 
