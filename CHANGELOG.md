@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.20] - 2026-12-28
+
+### Improved
+- **Single-Screen Guarantee for Friend/Duo Share URL**: Opening the shareable URL in multiple tabs or windows now cleanly transfers the active viewer session to the newest tab (`POST /claim-viewer`), pauses background tabs with a **"Resume Here"** overlay, caches `/frame.jpg` for 500ms server-side, and enforces an exclusive screen-sharer lease (`409` on concurrent sharers + `/release-share` on stop/unload) so only **one** screen is ever shown without flickering or wasted bandwidth.
+
 ## [0.2.19] - 2026-12-28
 
 ### Added & Improved

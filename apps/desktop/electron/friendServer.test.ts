@@ -34,10 +34,43 @@ describe("FriendShareServer", () => {
     const frameRes = await fetch(`${baseUrl}/friend-frame?token=${token}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image: "ZmFrZS1qcGVn" }),
+      body: JSON.stringify({ image: "ZmFrZS1qcGVn", clientId: "tab-1" }),
     });
     expect(frameRes.status).toBe(200);
     expect(frames).toEqual(["ZmFrZS1qcGVn"]);
+
+    // Second tab trying to share simultaneously is rejected (409) so only 1 screen is shown
+    const conflictShare = await fetch(`${baseUrl}/friend-frame?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: "b3RoZXI=", clientId: "tab-2" }),
+    });
+    expect(conflictShare.status).toBe(409);
+    expect(frames).toEqual(["ZmFrZS1qcGVn"]);
+
+    // Releasing tab-1 allows tab-2 to take over cleanly
+    await fetch(`${baseUrl}/release-share?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId: "tab-1" }),
+    });
+    const takeoverShare = await fetch(`${baseUrl}/friend-frame?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: "b3RoZXI=", clientId: "tab-2" }),
+    });
+    expect(takeoverShare.status).toBe(200);
+
+    // Claiming viewer on tab-2 supersedes tab-1 frame polling
+    await fetch(`${baseUrl}/claim-viewer?token=${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId: "tab-2" }),
+    });
+    const staleViewer = await fetch(`${baseUrl}/frame.jpg?token=${token}&clientId=tab-1`);
+    expect(staleViewer.status).toBe(409);
+    const activeViewer = await fetch(`${baseUrl}/frame.jpg?token=${token}&clientId=tab-2`);
+    expect(activeViewer.status).toBe(200);
 
     const unauth = await fetch(`${baseUrl}/frame.jpg?token=wrong`);
     expect(unauth.status).toBe(401);

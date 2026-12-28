@@ -24,6 +24,11 @@ export class FriendShareServer {
   private token = "";
   private port = 0;
   private audioClients = new Set<http.ServerResponse>();
+  private activeViewerId = "";
+  private activeSharerId = "";
+  private lastShareAt = 0;
+  private cachedHostFrame: string | null = null;
+  private cachedHostFrameAt = 0;
 
   constructor(
     private readonly getLatestFrame: () => Promise<string | null>,
@@ -74,6 +79,11 @@ export class FriendShareServer {
     this.tunnelProc = null;
     this.server?.close();
     this.server = null;
+    this.activeViewerId = "";
+    this.activeSharerId = "";
+    this.lastShareAt = 0;
+    this.cachedHostFrame = null;
+    this.cachedHostFrameAt = 0;
     this.state = { active: false };
     if (!silent) {
       this.onStateChange(this.state);
@@ -206,8 +216,41 @@ export class FriendShareServer {
       return;
     }
 
+    if (url.pathname === "/claim-viewer" && req.method === "POST") {
+      const body = await readJsonBody<{ clientId?: string }>(req);
+      if (body.clientId) {
+        this.activeViewerId = body.clientId;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, activeViewerId: this.activeViewerId }));
+      return;
+    }
+
+    if (url.pathname === "/release-share" && req.method === "POST") {
+      const body = await readJsonBody<{ clientId?: string }>(req);
+      if (!body.clientId || body.clientId === this.activeSharerId) {
+        this.activeSharerId = "";
+        this.lastShareAt = 0;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (url.pathname === "/frame.jpg") {
-      const base64 = await this.getLatestFrame();
+      const clientId = url.searchParams.get("clientId");
+      if (clientId && this.activeViewerId && clientId !== this.activeViewerId) {
+        res.writeHead(409, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, reason: "Replaced by newer tab" }));
+        return;
+      }
+      const now = Date.now();
+      let base64 = this.cachedHostFrame;
+      if (!base64 || now - this.cachedHostFrameAt >= 500) {
+        base64 = await this.getLatestFrame();
+        this.cachedHostFrame = base64;
+        this.cachedHostFrameAt = now;
+      }
       if (!base64) {
         res.writeHead(204);
         res.end();
@@ -230,11 +273,25 @@ export class FriendShareServer {
     }
 
     if (url.pathname === "/friend-frame" && req.method === "POST") {
-      const chunks: Buffer[] = [];
-      for await (const c of req) chunks.push(c as Buffer);
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
-        image?: string;
-      };
+      const body = await readJsonBody<{ image?: string; clientId?: string }>(req);
+      const clientId = body.clientId ?? "default";
+      const now = Date.now();
+      if (
+        this.activeSharerId &&
+        this.activeSharerId !== clientId &&
+        now - this.lastShareAt < 5000
+      ) {
+        res.writeHead(409, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            ok: false,
+            reason: "Another viewer is already sharing their screen.",
+          })
+        );
+        return;
+      }
+      this.activeSharerId = clientId;
+      this.lastShareAt = now;
       if (body.image) {
         this.onFriendFrame(body.image);
       }
@@ -278,6 +335,17 @@ function getLocalLanIp(): string {
   return "127.0.0.1";
 }
 
+async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  if (chunks.length === 0) return {} as T;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf-8")) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
 function renderViewerHtml(token: string): string {
   return `<!doctype html>
 <html>
@@ -296,10 +364,15 @@ function renderViewerHtml(token: string): string {
   </style>
 </head>
 <body>
-  <div class="screen">
+  <div class="screen" style="position:relative;">
     <div style="text-align:center;width:100%;">
       <img id="feed" alt="Host Screen" style="display:none;margin:0 auto;" />
       <div id="feedStatus" style="color:#a1a1aa;font-size:13px;">Connecting to host screen...</div>
+    </div>
+    <div id="takeoverBanner" style="display:none;position:absolute;inset:0;background:rgba(9,9,11,0.9);align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px;text-align:center;">
+      <div style="font-size:15px;font-weight:600;">Opened in another tab or window</div>
+      <div style="font-size:12px;color:#a1a1aa;max-width:320px;">Only one active screen stream runs at a time to keep performance fast and prevent duplicate screens.</div>
+      <button onclick="claimViewer(true)">Resume Here</button>
     </div>
   </div>
   <div class="side">
@@ -313,36 +386,74 @@ function renderViewerHtml(token: string): string {
   </div>
   <script>
     const token = ${JSON.stringify(token)};
+    const clientId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
     const img = document.getElementById('feed');
     const feedStatus = document.getElementById('feedStatus');
-    function loadNextFrame() {
-      const next = new Image();
-      next.onload = () => {
-        if (next.naturalWidth > 0) {
-          img.src = next.src;
+    const takeoverBanner = document.getElementById('takeoverBanner');
+    let viewerActive = true;
+    let pollTimer = null;
+
+    async function claimViewer(resume) {
+      await fetch('/claim-viewer?token=' + token, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId })
+      });
+      viewerActive = true;
+      takeoverBanner.style.display = 'none';
+      if (resume) loadNextFrame();
+    }
+
+    async function loadNextFrame() {
+      if (!viewerActive) return;
+      try {
+        const res = await fetch('/frame.jpg?token=' + token + '&clientId=' + clientId + '&t=' + Date.now());
+        if (res.status === 409) {
+          viewerActive = false;
+          stopFriendScreen(true);
+          takeoverBanner.style.display = 'flex';
+          return;
+        }
+        if (res.status === 200) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const prevUrl = img.dataset.objUrl;
+          img.src = url;
+          img.dataset.objUrl = url;
+          if (prevUrl) URL.revokeObjectURL(prevUrl);
           img.style.display = 'block';
           feedStatus.style.display = 'none';
         }
-        setTimeout(loadNextFrame, 500);
-      };
-      next.onerror = () => {
-        feedStatus.textContent = 'Waiting for host screen (check Screen Recording permission on host)...';
+      } catch {
+        feedStatus.textContent = 'Waiting for host screen...';
         feedStatus.style.display = 'block';
-        setTimeout(loadNextFrame, 1000);
-      };
-      next.src = '/frame.jpg?token=' + token + '&t=' + Date.now();
+      }
+      if (viewerActive) {
+        pollTimer = setTimeout(loadNextFrame, 500);
+      }
     }
-    loadNextFrame();
+    claimViewer(true);
+
     let shareTimer = null;
     let shareStream = null;
-    async function toggleFriendScreen() {
-      const btn = document.getElementById('shareBtn');
+    function stopFriendScreen(silent) {
       if (shareTimer) {
         clearInterval(shareTimer);
         shareTimer = null;
-        shareStream?.getTracks().forEach(t => t.stop());
-        shareStream = null;
-        btn.textContent = 'Share My Screen to Duo HUD';
+      }
+      shareStream?.getTracks().forEach(t => t.stop());
+      shareStream = null;
+      document.getElementById('shareBtn').textContent = 'Share My Screen to Duo HUD';
+      if (!silent) {
+        navigator.sendBeacon?.('/release-share?token=' + token, JSON.stringify({ clientId }));
+      }
+    }
+    window.addEventListener('beforeunload', () => stopFriendScreen(false));
+
+    async function toggleFriendScreen() {
+      const btn = document.getElementById('shareBtn');
+      if (shareTimer) {
+        stopFriendScreen(false);
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -369,11 +480,15 @@ function renderViewerHtml(token: string): string {
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
         const base64 = dataUrl.split(',')[1];
-        await fetch('/friend-frame?token=' + token, {
+        const r = await fetch('/friend-frame?token=' + token, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64 })
+          body: JSON.stringify({ image: base64, clientId })
         });
+        if (r.status === 409) {
+          stopFriendScreen(true);
+          document.getElementById('status').textContent = 'Another tab/viewer is already sharing their screen.';
+        }
       }, 900);
     }
     async function sendNote() {
