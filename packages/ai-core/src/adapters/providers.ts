@@ -14,7 +14,9 @@ export class OllamaAdapter implements ProviderAdapter {
       const res = await fetch(`${this.baseUrl}/api/tags`, {
         signal: AbortSignal.timeout(1500),
       });
-      return res.ok;
+      if (!res.ok) return false;
+      const data = (await res.json()) as { models?: Array<{ name?: string }> };
+      return (data.models?.length ?? 0) > 0;
     } catch {
       return false;
     }

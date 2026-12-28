@@ -15,8 +15,12 @@ interface SpeechRecognitionLike {
  * Lightweight local voice-to-transcript hook using browser/Electron Web Speech
  * or microphone VAD, feeding finalized phrases into the rolling 3-min context window.
  */
-export function useVoiceContext(enabled: boolean): { listening: boolean } {
+export function useVoiceContext(
+  enabled: boolean,
+  onTranscript?: (phrase: string) => void
+): { listening: boolean; lastPhrase: string } {
   const [listening, setListening] = useState(false);
+  const [lastPhrase, setLastPhrase] = useState("");
 
   useEffect(() => {
     if (!enabled || !window.thirdEye) {
@@ -48,7 +52,10 @@ export function useVoiceContext(enabled: boolean): { listening: boolean } {
       const lastIdx = event.results.length - 1;
       const item = event.results[lastIdx]?.[0];
       if (item?.transcript) {
-        void window.thirdEye?.appendTranscript(item.transcript);
+        const clean = item.transcript.trim();
+        setLastPhrase(clean);
+        onTranscript?.(clean);
+        void window.thirdEye?.appendTranscript(clean);
       }
     };
 
@@ -84,5 +91,5 @@ export function useVoiceContext(enabled: boolean): { listening: boolean } {
     };
   }, [enabled]);
 
-  return { listening };
+  return { listening, lastPhrase };
 }
