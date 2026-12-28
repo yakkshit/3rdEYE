@@ -35,7 +35,7 @@ export function SettingsView({
         e.ctrlKey ? "Ctrl" : "",
         e.altKey ? "Alt/Opt" : "",
         e.shiftKey ? "Shift" : "",
-        e.key,
+        ["Shift", "Control", "Alt", "Meta"].includes(e.key) ? "" : e.key,
       ].filter(Boolean);
       setLastKeyPressed(`Detected: ${parts.join(" + ")}`);
     };

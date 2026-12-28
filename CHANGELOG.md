@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-28
+
+### Fixed
+- Added macOS `.zip` target alongside `.dmg` in `apps/desktop/package.json` and `release.yml` so `electron-updater` auto-updates work without `ZIP file not provided` errors.
+- Added two-way Friend Screen sharing (`/friend-frame`) + live chat together in the **Duo Mode** HUD top pane.
+- Fixed duplicate modifier display (`Shift + Shift`) in the Settings shortcut tester.
+
 ## [0.1.7] - 2026-12-28
 
 ### Fixed
