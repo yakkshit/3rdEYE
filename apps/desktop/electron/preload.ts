@@ -10,7 +10,10 @@ export interface HardwareInspectResult {
   spec: HardwareSpec;
   recommendation: OllamaModelRecommendation;
   ollamaInstalled: boolean;
+  modelPulled: boolean;
   screenAccess: string;
+  micAccess: string;
+  accessibilityTrusted: boolean;
 }
 
 const api = {
@@ -36,6 +39,11 @@ const api = {
 
   inspectHardware: (): Promise<HardwareInspectResult> =>
     ipcRenderer.invoke("hardware:inspect"),
+  requestAllPermissions: (): Promise<{
+    screenAccess: string;
+    micAccess: string;
+    accessibilityTrusted: boolean;
+  }> => ipcRenderer.invoke("permissions:request-all"),
   installOllama: (): Promise<{
     ok: boolean;
     method?: string;

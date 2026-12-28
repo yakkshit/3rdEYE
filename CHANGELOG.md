@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-28
+
+### Fixed
+- Auto-starts `ollama serve` and pulls the recommended model automatically via Ollama's HTTP `/api/pull` endpoint during setup/onboarding (with ready detection via `/api/tags`).
+- Added a one-click **Grant All Permissions** button in First-Run Onboarding requesting Screen Recording, Microphone, and Accessibility upfront.
+
 ## [0.1.13] - 2026-12-28
 
 ### Fixed
