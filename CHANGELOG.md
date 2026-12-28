@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-28
+
+### Fixed
+- Skipped `afterPack` ad-hoc `codesign` on `@electron/universal` `-temp` staging directories so universal `.pkg` builds cleanly and signs the final merged `3rdeye.app`.
+
 ## [0.2.2] - 2026-12-28
 
 ### Fixed
