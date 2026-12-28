@@ -1,6 +1,6 @@
 {
   "name": "@3rdeye/desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "3rdeye capture-protected transparent AI & Duo HUD",
   "main": "dist-electron/main.js",
@@ -77,7 +77,7 @@
     },
     "pkg": {
       "welcome": "build/welcome.txt",
-      "readme": "build/readme.txt",
+      "conclusion": "build/readme.txt",
       "license": "build/license.txt",
       "background": {
         "file": "build/icon.png",

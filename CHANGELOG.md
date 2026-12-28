@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+### Fixed
+- Replaced unsupported `pkg.readme` with `pkg.conclusion` in `apps/desktop/package.json` to match `electron-builder` 26 `PkgOptions` schema.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
