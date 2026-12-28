@@ -160,6 +160,9 @@ export class LiveContextEngine {
     if (this.solving) return;
     this.solving = true;
     const settings = this.getSettings();
+    const watchdog = setTimeout(() => {
+      this.solving = false;
+    }, 32000);
 
     try {
       this.onStatus(
@@ -168,19 +171,28 @@ export class LiveContextEngine {
           : "Screen change detected — analyzing context..."
       );
 
-      if (this.ensureOllama && (settings.provider === "auto" || settings.provider === "ollama")) {
+      if (
+        this.ensureOllama &&
+        (settings.provider === "auto" || settings.provider === "ollama")
+      ) {
         await this.ensureOllama();
       }
 
       const screenshotBase64 =
         preCapturedBase64 ?? (await this.captureScreenBase64())?.base64;
 
-      // Extract on-screen text with macOS Vision OCR so text-only local models
-      // (like qwen2.5-coder:3b) can read coding problems & prompts accurately
-      const screenOcr =
-        screenshotBase64 && process.platform === "darwin"
-          ? await extractTextOnMac(screenshotBase64)
-          : "";
+      // Only run local Swift Vision OCR when using local text-only providers;
+      // Gemini/Claude/OpenAI are natively multimodal and read the screenshot directly.
+      const needsOcr =
+        Boolean(screenshotBase64) &&
+        process.platform === "darwin" &&
+        !settings.apiKeys.gemini &&
+        !settings.apiKeys.claude &&
+        !settings.apiKeys.openai;
+
+      const screenOcr = needsOcr && screenshotBase64
+        ? await extractTextOnMac(screenshotBase64)
+        : "";
 
       const promptParts = [
         "Analyze the current screen and audio context. If there is a coding problem, interview question, or error, give the direct optimal solution with clean code and time/space complexity.",
@@ -198,6 +210,10 @@ export class LiveContextEngine {
         prompt: promptParts.join("\n\n"),
       });
 
+      if (!res.text.trim()) {
+        throw new Error(`${res.providerUsed} returned an empty response.`);
+      }
+
       this.onResult({
         text: res.text,
         providerUsed: res.providerUsed,
@@ -210,6 +226,7 @@ export class LiveContextEngine {
         err instanceof Error ? `AI Error: ${err.message}` : "Failed to generate response."
       );
     } finally {
+      clearTimeout(watchdog);
       this.solving = false;
     }
   }
@@ -280,7 +297,7 @@ if let img = NSImage(contentsOf: url), let cg = img.cgImage(forProposedRect: nil
     const { stdout } = await execFileAsync(
       "/usr/bin/swift",
       ["-e", swiftScript, tmpFile],
-      { timeout: 5000, maxBuffer: 512 * 1024 }
+      { timeout: 2500, maxBuffer: 512 * 1024 }
     );
     return stdout;
   } catch {
