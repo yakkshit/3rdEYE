@@ -566,6 +566,9 @@ function registerIpcHandlers(): void {
   ipcMain.handle("live:append-transcript", (_e, text: string) => {
     liveEngine?.appendTranscript(text);
   });
+  ipcMain.handle("live:audio-chunk", (_e, wavBase64: string) =>
+    liveEngine?.processAudioChunk(wavBase64)
+  );
   ipcMain.handle("live:solve-now", () => liveEngine?.solve("manual"));
 
   ipcMain.handle("friend:start", () =>
@@ -589,7 +592,8 @@ app.whenReady().then(() => {
     () => settings,
     (event) => safeSend(hudWindow, "live:result", event),
     (msg) => safeSend(hudWindow, "live:status", msg),
-    () => ensureOllamaRunning()
+    () => ensureOllamaRunning(),
+    (text) => safeSend(hudWindow, "live:transcript", text)
   );
   friendServer = new FriendShareServer(
     async () => (await liveEngine?.captureScreenBase64())?.base64 ?? null,

@@ -20,7 +20,6 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const { listening, lastPhrase } = useVoiceContext(
     settings.liveModeEnabled && !settings.frozen
   );
-  const [isProcessing, setIsProcessing] = useState(false);
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
   );
@@ -36,21 +35,18 @@ export function HudView({ settings }: { settings: AppSettings }) {
       scrollRef.current?.scrollBy({ top: deltaY, behavior: "smooth" });
     });
     const unsubSolve = window.thirdEye.onSolveNow(() => {
-      setIsProcessing(true);
-      setStatusNote("Capturing screen & rolling audio transcript...");
+      setStatusNote("Live context synced.");
     });
     const unsubResult = window.thirdEye.onLiveResult((ev) => {
-      setIsProcessing(false);
       setAiResponse(ev.text);
       setActiveModelLabel(`${ev.providerUsed}/${ev.modelUsed}`);
-      setStatusNote(`Updated (${ev.trigger})`);
+      setStatusNote(`Live (${ev.trigger})`);
+      const el = scrollRef.current;
+      if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+        el.scrollTop = el.scrollHeight;
+      }
     });
     const unsubStatus = window.thirdEye.onLiveStatus((msg) => {
-      if (msg.toLowerCase().includes("capturing") || msg.toLowerCase().includes("analyzing")) {
-        setIsProcessing(true);
-      } else if (msg.toLowerCase().includes("error") || msg.toLowerCase().includes("unavailable")) {
-        setIsProcessing(false);
-      }
       setStatusNote(msg);
     });
     const unsubFriend = window.thirdEye.onFriendNote((msg) => {
@@ -119,7 +115,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#a1a1aa" }}>
           {settings.frozen ? (
             <PauseCircle size={13} color="#fbbf24" />
-          ) : isProcessing || listening ? (
+          ) : listening || settings.liveModeEnabled ? (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
               <span className="hud-wave-bar" style={{ animationDelay: "0ms" }} />
               <span className="hud-wave-bar" style={{ animationDelay: "180ms" }} />
@@ -128,16 +124,14 @@ export function HudView({ settings }: { settings: AppSettings }) {
           ) : (
             <ShieldCheck size={13} color="#34d399" />
           )}
-          <span style={{ fontSize: 11, color: settings.frozen ? "#fbbf24" : isProcessing ? "#38bdf8" : undefined }}>
+          <span style={{ fontSize: 11, color: settings.frozen ? "#fbbf24" : undefined }}>
             {settings.frozen
               ? "Frozen (0% bg)"
-              : isProcessing
-                ? "Processing..."
-                : settings.liveModeEnabled
-                  ? listening
-                    ? "Listening + Screen"
-                    : "Live Screen"
-                  : "Manual"}{" "}
+              : settings.liveModeEnabled
+                ? listening
+                  ? "Listening + Screen"
+                  : "Live Screen"
+                : "Manual"}{" "}
             • {settings.provider}
           </span>
         </div>

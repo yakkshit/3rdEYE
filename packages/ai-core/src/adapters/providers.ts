@@ -23,6 +23,13 @@ export class OllamaAdapter implements ProviderAdapter {
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    return this.generateStream(input);
+  }
+
+  async generateStream(
+    input: LiveContextInput,
+    onChunk?: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk> {
     let installed: string[] = [];
     try {
       const tagsRes = await fetch(`${this.baseUrl}/api/tags`, {
@@ -61,6 +68,7 @@ export class OllamaAdapter implements ProviderAdapter {
       : textFallback;
 
     const prompt = buildPrompt(input);
+    const shouldStream = Boolean(onChunk);
 
     const res = await fetch(`${this.baseUrl}/api/chat`, {
       method: "POST",
@@ -68,7 +76,7 @@ export class OllamaAdapter implements ProviderAdapter {
       signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         model: activeModel,
-        stream: false,
+        stream: shouldStream,
         messages: [
           ...(input.systemPrompt
             ? [{ role: "system", content: input.systemPrompt }]
@@ -88,9 +96,40 @@ export class OllamaAdapter implements ProviderAdapter {
       throw new Error(`Ollama error (${res.status}): ${await res.text()}`);
     }
 
-    const data = (await res.json()) as { message?: { content?: string } };
+    if (!shouldStream || !res.body) {
+      const data = (await res.json()) as { message?: { content?: string } };
+      return {
+        text: data.message?.content ?? "",
+        done: true,
+        providerUsed: "ollama",
+        modelUsed: activeModel,
+      };
+    }
+
+    let fullText = "";
+    await readNdjsonStream(res.body, (line) => {
+      try {
+        const parsed = JSON.parse(line) as {
+          message?: { content?: string };
+          done?: boolean;
+        };
+        const delta = parsed.message?.content ?? "";
+        if (delta) {
+          fullText += delta;
+          onChunk?.({
+            text: fullText,
+            done: Boolean(parsed.done),
+            providerUsed: "ollama",
+            modelUsed: activeModel,
+          });
+        }
+      } catch {
+        // ignore partial JSON line
+      }
+    });
+
     return {
-      text: data.message?.content ?? "",
+      text: fullText,
       done: true,
       providerUsed: "ollama",
       modelUsed: activeModel,
@@ -111,6 +150,13 @@ export class GeminiAdapter implements ProviderAdapter {
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    return this.generateStream(input);
+  }
+
+  async generateStream(
+    input: LiveContextInput,
+    onChunk?: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk> {
     if (!this.apiKey) throw new Error("Gemini API key not configured");
     const parts: Array<Record<string, unknown>> = [{ text: buildPrompt(input) }];
     if (input.screenshotBase64) {
@@ -125,39 +171,77 @@ export class GeminiAdapter implements ProviderAdapter {
     let lastErr = "Gemini request failed";
 
     for (const modelName of candidates) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${this.apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(25000),
-          body: JSON.stringify({
-            ...(input.systemPrompt
-              ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
-              : {}),
-            contents: [{ parts }],
-          }),
-        }
-      );
+      const endpoint = onChunk
+        ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${this.apiKey}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${this.apiKey}`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({
+          ...(input.systemPrompt
+            ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
+            : {}),
+          contents: [{ parts }],
+        }),
+      });
 
       if (!res.ok) {
         lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
         continue;
       }
 
-      const data = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text =
-        data.candidates?.[0]?.content?.parts
-          ?.map((p) => p.text ?? "")
-          .join("")
-          .trim() ?? "";
-      if (!text) {
-        lastErr = `Gemini (${modelName}) returned empty response`;
+      if (!onChunk || !res.body) {
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text =
+          data.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text ?? "")
+            .join("")
+            .trim() ?? "";
+        if (!text) {
+          lastErr = `Gemini (${modelName}) returned empty response`;
+          continue;
+        }
+        return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
+      }
+
+      let fullText = "";
+      await readSseStream(res.body, (dataStr) => {
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const delta =
+            parsed.candidates?.[0]?.content?.parts
+              ?.map((p) => p.text ?? "")
+              .join("") ?? "";
+          if (delta) {
+            fullText += delta;
+            onChunk({
+              text: fullText,
+              done: false,
+              providerUsed: "gemini",
+              modelUsed: modelName,
+            });
+          }
+        } catch {
+          // ignore partial SSE payload
+        }
+      });
+
+      if (!fullText.trim()) {
+        lastErr = `Gemini (${modelName}) returned empty stream`;
         continue;
       }
-      return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
+      return {
+        text: fullText,
+        done: true,
+        providerUsed: "gemini",
+        modelUsed: modelName,
+      };
     }
 
     throw new Error(lastErr);
@@ -177,6 +261,13 @@ export class ClaudeAdapter implements ProviderAdapter {
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    return this.generateStream(input);
+  }
+
+  async generateStream(
+    input: LiveContextInput,
+    onChunk?: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk> {
     if (!this.apiKey) throw new Error("Claude API key not configured");
     const content: Array<Record<string, unknown>> = [];
     if (input.screenshotBase64) {
@@ -191,6 +282,7 @@ export class ClaudeAdapter implements ProviderAdapter {
     }
     content.push({ type: "text", text: buildPrompt(input) });
 
+    const shouldStream = Boolean(onChunk);
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       signal: AbortSignal.timeout(25000),
@@ -202,6 +294,7 @@ export class ClaudeAdapter implements ProviderAdapter {
       body: JSON.stringify({
         model: this.model,
         max_tokens: 1024,
+        stream: shouldStream,
         ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
         messages: [{ role: "user", content }],
       }),
@@ -211,11 +304,41 @@ export class ClaudeAdapter implements ProviderAdapter {
       throw new Error(`Claude error (${res.status}): ${await res.text()}`);
     }
 
-    const data = (await res.json()) as {
-      content?: Array<{ type: string; text?: string }>;
+    if (!shouldStream || !res.body) {
+      const data = (await res.json()) as {
+        content?: Array<{ type: string; text?: string }>;
+      };
+      const text = data.content?.find((c) => c.type === "text")?.text ?? "";
+      return { text, done: true, providerUsed: "claude", modelUsed: this.model };
+    }
+
+    let fullText = "";
+    await readSseStream(res.body, (dataStr) => {
+      try {
+        const parsed = JSON.parse(dataStr) as {
+          type?: string;
+          delta?: { type?: string; text?: string };
+        };
+        if (parsed.type === "content_block_delta" && parsed.delta?.text) {
+          fullText += parsed.delta.text;
+          onChunk?.({
+            text: fullText,
+            done: false,
+            providerUsed: "claude",
+            modelUsed: this.model,
+          });
+        }
+      } catch {
+        // ignore partial SSE
+      }
+    });
+
+    return {
+      text: fullText,
+      done: true,
+      providerUsed: "claude",
+      modelUsed: this.model,
     };
-    const text = data.content?.find((c) => c.type === "text")?.text ?? "";
-    return { text, done: true, providerUsed: "claude", modelUsed: this.model };
   }
 }
 
@@ -233,6 +356,13 @@ export class OpenAIAdapter implements ProviderAdapter {
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
+    return this.generateStream(input);
+  }
+
+  async generateStream(
+    input: LiveContextInput,
+    onChunk?: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk> {
     if (!this.apiKey) throw new Error("OpenAI API key not configured");
     const content: Array<Record<string, unknown>> = [
       { type: "text", text: buildPrompt(input) },
@@ -244,6 +374,7 @@ export class OpenAIAdapter implements ProviderAdapter {
       });
     }
 
+    const shouldStream = Boolean(onChunk);
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       signal: AbortSignal.timeout(25000),
@@ -253,6 +384,7 @@ export class OpenAIAdapter implements ProviderAdapter {
       },
       body: JSON.stringify({
         model: this.model,
+        stream: shouldStream,
         messages: [
           ...(input.systemPrompt
             ? [{ role: "system", content: input.systemPrompt }]
@@ -266,11 +398,42 @@ export class OpenAIAdapter implements ProviderAdapter {
       throw new Error(`OpenAI error (${res.status}): ${await res.text()}`);
     }
 
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+    if (!shouldStream || !res.body) {
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = data.choices?.[0]?.message?.content ?? "";
+      return { text, done: true, providerUsed: "openai", modelUsed: this.model };
+    }
+
+    let fullText = "";
+    await readSseStream(res.body, (dataStr) => {
+      if (dataStr === "[DONE]") return;
+      try {
+        const parsed = JSON.parse(dataStr) as {
+          choices?: Array<{ delta?: { content?: string } }>;
+        };
+        const delta = parsed.choices?.[0]?.delta?.content ?? "";
+        if (delta) {
+          fullText += delta;
+          onChunk?.({
+            text: fullText,
+            done: false,
+            providerUsed: "openai",
+            modelUsed: this.model,
+          });
+        }
+      } catch {
+        // ignore partial SSE
+      }
+    });
+
+    return {
+      text: fullText,
+      done: true,
+      providerUsed: "openai",
+      modelUsed: this.model,
     };
-    const text = data.choices?.[0]?.message?.content ?? "";
-    return { text, done: true, providerUsed: "openai", modelUsed: this.model };
   }
 }
 
@@ -302,4 +465,61 @@ function buildPrompt(input: LiveContextInput): string {
   }
   sections.push(input.prompt);
   return sections.join("\n\n");
+}
+
+async function readNdjsonStream(
+  body: ReadableStream<Uint8Array>,
+  onLine: (line: string) => void
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed) onLine(trimmed);
+      }
+    }
+    if (buffer.trim()) onLine(buffer.trim());
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function readSseStream(
+  body: ReadableStream<Uint8Array>,
+  onData: (data: string) => void
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("data:")) {
+          const payload = trimmed.slice(5).trim();
+          if (payload) onData(payload);
+        }
+      }
+    }
+    const tail = buffer.trim();
+    if (tail.startsWith("data:")) {
+      const payload = tail.slice(5).trim();
+      if (payload) onData(payload);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }

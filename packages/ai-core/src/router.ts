@@ -57,4 +57,35 @@ export class AutoModeRouter {
       ? lastError
       : new Error("All configured AI providers failed.");
   }
+
+  async generateStreamWithFallback(
+    preferred: ProviderId,
+    input: LiveContextInput,
+    onChunk: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk> {
+    const candidates = await this.resolveOrder(preferred);
+    if (candidates.length === 0) {
+      throw new Error(
+        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+      );
+    }
+
+    let lastError: unknown;
+    for (const adapter of candidates) {
+      try {
+        if (adapter.generateStream) {
+          return await adapter.generateStream(input, onChunk);
+        }
+        const res = await adapter.generate(input);
+        onChunk(res);
+        return res;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new Error("All configured AI providers failed.");
+  }
 }

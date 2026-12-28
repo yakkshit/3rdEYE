@@ -18,4 +18,8 @@ export interface ProviderAdapter {
   readonly id: Exclude<ProviderId, "auto">;
   isAvailable(): Promise<boolean>;
   generate(input: LiveContextInput): Promise<AIStreamChunk>;
+  generateStream?(
+    input: LiveContextInput,
+    onChunk: (chunk: AIStreamChunk) => void
+  ): Promise<AIStreamChunk>;
 }

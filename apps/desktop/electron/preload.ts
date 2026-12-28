@@ -73,6 +73,13 @@ const api = {
 
   appendTranscript: (text: string): Promise<void> =>
     ipcRenderer.invoke("live:append-transcript", text),
+  sendAudioChunk: (wavBase64: string): Promise<void> =>
+    ipcRenderer.invoke("live:audio-chunk", wavBase64),
+  onTranscript: (cb: (text: string) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, text: string) => cb(text);
+    ipcRenderer.on("live:transcript", handler);
+    return () => ipcRenderer.removeListener("live:transcript", handler);
+  },
   solveNow: (): Promise<void> => ipcRenderer.invoke("live:solve-now"),
   onLiveResult: (
     cb: (ev: {
@@ -81,6 +88,7 @@ const api = {
       modelUsed: string;
       trigger: string;
       timestamp: number;
+      done?: boolean;
     }) => void
   ): (() => void) => {
     const handler = (
@@ -91,6 +99,7 @@ const api = {
         modelUsed: string;
         trigger: string;
         timestamp: number;
+        done?: boolean;
       }
     ) => cb(ev);
     ipcRenderer.on("live:result", handler);
