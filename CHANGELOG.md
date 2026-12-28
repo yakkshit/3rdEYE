@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.27] - 2026-12-28
+
+### Fixed & Added
+- **Fixed `AI Error: Gemini 404` Blocking Local Ollama Fallback**:
+  - `OllamaAdapter` now automatically catches `400 multimodal not supported` (e.g. when `vega:latest` receives an image) and retries text-only on your fast local coding model (`qwen2.5-coder:3b`).
+  - `LiveContextEngine` now runs fast ~80ms macOS Vision OCR in `auto` mode too so local Ollama always has extracted screen text on fallback.
+  - Expanded `GeminiAdapter` model fallback list (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.0-flash` → `gemini-1.5-flash`).
+- **Switch AI Provider / Model Shortcut (`⌘⌥P` / `Ctrl+Alt+P`)**: Added `cycleProvider` global shortcut to switch between `auto → ollama → gemini → claude → openai` directly on the fly.
+
 ## [0.2.26] - 2026-12-28
 
 ### Fixed

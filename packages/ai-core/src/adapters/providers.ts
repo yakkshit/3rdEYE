@@ -72,19 +72,19 @@ export class OllamaAdapter implements ProviderAdapter {
     const useImage = Boolean(
       input.screenshotBase64 && !hasOcrText && resolvedVision
     );
-    const activeModel = useImage && resolvedVision ? resolvedVision : textFallback;
+    let activeModel = useImage && resolvedVision ? resolvedVision : textFallback;
     const shouldStream = Boolean(onChunk);
 
     const controller = new AbortController();
     const headerTimeout = setTimeout(() => controller.abort(), 45000);
     let res: Response;
-    try {
-      res = await fetch(`${this.baseUrl}/api/chat`, {
+    const sendChat = async (modelToUse: string, includeImage: boolean) =>
+      fetch(`${this.baseUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          model: activeModel,
+          model: modelToUse,
           stream: shouldStream,
           keep_alive: "10m",
           options: {
@@ -98,13 +98,21 @@ export class OllamaAdapter implements ProviderAdapter {
             {
               role: "user",
               content: prompt,
-              ...(useImage && input.screenshotBase64
+              ...(includeImage && input.screenshotBase64
                 ? { images: [input.screenshotBase64] }
                 : {}),
             },
           ],
         }),
       });
+
+    try {
+      res = await sendChat(activeModel, useImage);
+      if (res.status === 400 && useImage) {
+        // Selected model does not support multimodal images; retry text-only on coding/text model
+        activeModel = textFallback;
+        res = await sendChat(activeModel, false);
+      }
     } finally {
       clearTimeout(headerTimeout);
     }
@@ -186,9 +194,12 @@ export class GeminiAdapter implements ProviderAdapter {
       });
     }
 
-    const candidates = [this.model, "gemini-2.0-flash"].filter(
-      (v, i, a) => a.indexOf(v) === i
-    );
+    const candidates = [
+      this.model,
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+    ].filter((v, i, a) => a.indexOf(v) === i);
     let lastErr = "Gemini request failed";
 
     for (const apiKey of this.keys) {
