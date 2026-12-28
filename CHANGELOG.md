@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-28
+
+### Fixed
+- Fixed `release.yml` working directory (`working-directory: apps/desktop`) and `CSC_IDENTITY_AUTO_DISCOVERY=false` so macOS `.dmg` and Windows `.exe` installers are reliably built and uploaded to GitHub Releases.
+
 ## [0.1.2] - 2026-12-28
 
 ### Fixed
