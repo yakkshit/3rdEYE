@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-28
+
+### Fixed
+- **Fixed Intermittent Local Ollama Failures (`404` Tag Mismatch & Mid-Stream Aborts)**:
+  - Fixed `OllamaAdapter` resolving `"qwen2.5-coder:7b"` when only `"qwen2.5-coder:3b"` was installed (causing `404 model not found`); `resolveInstalled` now always returns the exact installed tag.
+  - Added `gemma3` (`gemma3:4b`) to `OllamaAdapter` vision model matching and passed `"gemma3:4b"` from `LiveContextEngine`.
+  - Replaced the total-body `60s` abort timeout with a `45s` first-byte/header timeout so long local streams never get aborted mid-answer, and raised `/api/tags` probe timeout to `3s` with `15s` caching so busy local models don't fail availability checks.
+
 ## [0.2.22] - 2026-12-28
 
 ### Fixed & Improved

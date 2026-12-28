@@ -8,19 +8,19 @@ export class OllamaAdapter implements ProviderAdapter {
   constructor(
     private readonly baseUrl = "http://127.0.0.1:11434",
     private readonly model = "qwen2.5-coder:7b",
-    private readonly visionModel = "llama3.2-vision:11b"
+    private readonly visionModel = "gemma3:4b"
   ) {}
 
   private async getInstalledModels(): Promise<string[]> {
     const now = Date.now();
-    if (this.cachedModels.length > 0 && now - this.cachedAt < 10_000) {
+    if (this.cachedModels.length > 0 && now - this.cachedAt < 15_000) {
       return this.cachedModels;
     }
     try {
       const res = await fetch(`${this.baseUrl}/api/tags`, {
-        signal: AbortSignal.timeout(1200),
+        signal: AbortSignal.timeout(3000),
       });
-      if (!res.ok) return [];
+      if (!res.ok) return this.cachedModels;
       const data = (await res.json()) as { models?: Array<{ name?: string }> };
       const models = (data.models ?? [])
         .map((m) => m.name ?? "")
@@ -29,7 +29,7 @@ export class OllamaAdapter implements ProviderAdapter {
       this.cachedAt = now;
       return models;
     } catch {
-      return [];
+      return this.cachedModels;
     }
   }
 
@@ -47,60 +47,70 @@ export class OllamaAdapter implements ProviderAdapter {
     onChunk?: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
     const installed = await this.getInstalledModels();
+    if (installed.length === 0) {
+      throw new Error("No Ollama models installed. Pull qwen2.5-coder:3b or gemma3:4b in Settings.");
+    }
 
-    const hasModel = (name: string) =>
-      installed.some((m) => m === name || m.startsWith(`${name.split(":")[0]}:`));
+    const resolveInstalled = (wanted: string): string | undefined => {
+      const exact = installed.find((m) => m === wanted);
+      if (exact) return exact;
+      const family = wanted.split(":")[0] ?? wanted;
+      return installed.find((m) => m === family || m.startsWith(`${family}:`));
+    };
 
     const visionInstalled = installed.find((m) =>
-      /vision|llava|moondream|vl/i.test(m)
+      /vision|llava|moondream|vl|gemma3/i.test(m)
     );
     const textFallback =
-      (hasModel(this.model) ? this.model : undefined) ??
+      resolveInstalled(this.model) ??
       installed.find((m) => !/embed/i.test(m)) ??
-      this.model;
+      installed[0]!;
 
     const prompt = buildPrompt(input);
     const hasOcrText = input.prompt.includes("Extracted Screen Text:");
+    const resolvedVision = resolveInstalled(this.visionModel) ?? visionInstalled;
     const useImage = Boolean(
-      input.screenshotBase64 &&
-        !hasOcrText &&
-        (hasModel(this.visionModel) || visionInstalled)
+      input.screenshotBase64 && !hasOcrText && resolvedVision
     );
-    const activeModel = useImage
-      ? hasModel(this.visionModel)
-        ? this.visionModel
-        : (visionInstalled ?? textFallback)
-      : textFallback;
+    const activeModel = useImage && resolvedVision ? resolvedVision : textFallback;
     const shouldStream = Boolean(onChunk);
 
-    const res = await fetch(`${this.baseUrl}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({
-        model: activeModel,
-        stream: shouldStream,
-        keep_alive: "10m",
-        options: {
-          num_predict: 700,
-          temperature: 0.2,
-        },
-        messages: [
-          ...(input.systemPrompt
-            ? [{ role: "system", content: input.systemPrompt }]
-            : []),
-          {
-            role: "user",
-            content: prompt,
-            ...(useImage && input.screenshotBase64
-              ? { images: [input.screenshotBase64] }
-              : {}),
+    const controller = new AbortController();
+    const headerTimeout = setTimeout(() => controller.abort(), 45000);
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: activeModel,
+          stream: shouldStream,
+          keep_alive: "10m",
+          options: {
+            num_predict: 700,
+            temperature: 0.2,
           },
-        ],
-      }),
-    });
+          messages: [
+            ...(input.systemPrompt
+              ? [{ role: "system", content: input.systemPrompt }]
+              : []),
+            {
+              role: "user",
+              content: prompt,
+              ...(useImage && input.screenshotBase64
+                ? { images: [input.screenshotBase64] }
+                : {}),
+            },
+          ],
+        }),
+      });
+    } finally {
+      clearTimeout(headerTimeout);
+    }
 
     if (!res.ok) {
+      this.cachedAt = 0;
       throw new Error(`Ollama error (${res.status}): ${await res.text()}`);
     }
 
