@@ -1,6 +1,6 @@
 {
   "name": "@3rdeye/desktop",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "private": true,
   "description": "3rdeye capture-protected transparent AI & Duo HUD",
   "main": "dist-electron/main.js",
@@ -54,6 +54,10 @@
       "category": "public.app-category.productivity",
       "target": [
         {
+          "target": "pkg",
+          "arch": ["arm64", "x64"]
+        },
+        {
           "target": "dmg",
           "arch": ["arm64", "x64"]
         },
@@ -70,6 +74,19 @@
     },
     "dmg": {
       "title": "3rdeye Installer"
+    },
+    "pkg": {
+      "welcome": "build/welcome.txt",
+      "readme": "build/readme.txt",
+      "license": "build/license.txt",
+      "background": {
+        "file": "build/icon.png",
+        "alignment": "bottomleft",
+        "scaling": "none"
+      },
+      "allowAnywhere": false,
+      "allowCurrentUserHome": false,
+      "allowRootDirectory": true
     },
     "win": {
       "icon": "build/icon.png",

@@ -212,6 +212,27 @@ export class OpenAIAdapter implements ProviderAdapter {
   }
 }
 
+/**
+ * Connects to any Rust-based local OpenAI-compatible inference server
+ * (such as mistral.rs or llama-server) running on localhost:1234.
+ */
+export class RustLocalAdapter extends OpenAIAdapter {
+  constructor(baseUrl = "http://127.0.0.1:1234/v1", model = "local-model") {
+    super("local-rust", model, baseUrl);
+  }
+
+  override async isAvailable(): Promise<boolean> {
+    try {
+      const res = await fetch("http://127.0.0.1:1234/v1/models", {
+        signal: AbortSignal.timeout(1000),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
 function buildPrompt(input: LiveContextInput): string {
   const sections: string[] = [];
   if (input.transcriptWindow?.trim()) {

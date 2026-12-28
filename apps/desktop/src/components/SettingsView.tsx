@@ -447,6 +447,35 @@ export function SettingsView({
             Automatically download updates in the background
           </label>
         </section>
+        {/* Zero-Trace Clean Uninstall */}
+        <section style={cardStyle}>
+          <div style={cardHeaderStyle}>
+            <Shield size={17} color="#f87171" />
+            <span>Zero-Trace Clean Uninstall</span>
+          </div>
+          <p style={{ margin: "8px 0 10px", fontSize: 12, color: "#a1a1aa", lineHeight: 1.5 }}>
+            Remove 3rdeye, all settings, caches, and downloaded local models in one command without leaving any trace:
+          </p>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <code style={{ ...preStyle, flex: 1, margin: 0 }}>
+              {hw?.spec.platform === "win32"
+                ? "irm https://raw.githubusercontent.com/yakkshit/3rdEYE/main/scripts/uninstall.ps1 | iex"
+                : "curl -fsSL https://raw.githubusercontent.com/yakkshit/3rdEYE/main/scripts/uninstall.sh | bash"}
+            </code>
+            <button
+              style={secondaryBtnStyle}
+              onClick={() =>
+                void navigator.clipboard.writeText(
+                  hw?.spec.platform === "win32"
+                    ? "irm https://raw.githubusercontent.com/yakkshit/3rdEYE/main/scripts/uninstall.ps1 | iex"
+                    : "curl -fsSL https://raw.githubusercontent.com/yakkshit/3rdEYE/main/scripts/uninstall.sh | bash"
+                )
+              }
+            >
+              Copy
+            </button>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -1,0 +1,7 @@
+Welcome to 3rdeye
+
+Developed by CedzLabs & Yakkshit • Built on TypeHuman (.th) orchestration.
+
+3rdeye is an open-source, capture-protected transparent AI HUD & Friend Duo overlay for macOS and Windows.
+
+Click Continue to review the setup details and accept the MIT license & local-first privacy terms.
