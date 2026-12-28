@@ -3,6 +3,7 @@ import { desktopCapturer, screen } from "electron";
 import {
   AutoModeRouter,
   ClaudeAdapter,
+  CliAdapter,
   GeminiAdapter,
   OllamaAdapter,
   OpenAIAdapter,
@@ -171,6 +172,8 @@ export class LiveContextEngine {
     router.register(new GeminiAdapter(settings.apiKeys.gemini));
     router.register(new ClaudeAdapter(settings.apiKeys.claude));
     router.register(new OpenAIAdapter(settings.apiKeys.openai));
+    router.register(new CliAdapter("claude-cli"));
+    router.register(new CliAdapter("codex-cli"));
     return router;
   }
 }

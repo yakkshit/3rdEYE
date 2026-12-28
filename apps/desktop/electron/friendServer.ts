@@ -56,6 +56,8 @@ export class FriendShareServer {
 
     if (tunnelProvider === "cloudflared") {
       this.startCloudflared();
+    } else if (tunnelProvider === "ngrok") {
+      this.startNgrok();
     }
 
     return this.state;
@@ -98,6 +100,42 @@ export class FriendShareServer {
         this.state = {
           ...this.state,
           error: "cloudflared not found — LAN URL is still active on same Wi-Fi.",
+        };
+        this.onStateChange(this.state);
+      });
+    } catch {
+      // LAN URL remains active
+    }
+  }
+
+  private startNgrok(): void {
+    try {
+      const proc = spawn("ngrok", [
+        "http",
+        String(this.port),
+        "--log",
+        "stdout",
+      ]);
+      this.tunnelProc = proc;
+
+      const onData = (chunk: Buffer) => {
+        const text = chunk.toString();
+        const match = text.match(/url=(https:\/\/[^\s]+)/i);
+        if (match?.[1]) {
+          this.state = {
+            ...this.state,
+            publicUrl: `${match[1]}/?token=${this.token}`,
+          };
+          this.onStateChange(this.state);
+        }
+      };
+
+      proc.stdout.on("data", onData);
+      proc.stderr.on("data", onData);
+      proc.on("error", () => {
+        this.state = {
+          ...this.state,
+          error: "ngrok CLI not found — LAN URL is still active on same Wi-Fi.",
         };
         this.onStateChange(this.state);
       });

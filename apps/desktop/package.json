@@ -49,6 +49,7 @@
       }
     ],
     "mac": {
+      "icon": "build/icon.png",
       "category": "public.app-category.productivity",
       "target": [
         {
@@ -66,6 +67,7 @@
       "title": "3rdeye Installer"
     },
     "win": {
+      "icon": "build/icon.png",
       "target": [
         {
           "target": "nsis",
