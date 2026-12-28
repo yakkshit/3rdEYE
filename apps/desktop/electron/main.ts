@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   screen,
+  session,
   shell,
   systemPreferences,
   Tray,
@@ -442,12 +443,24 @@ function registerIpcHandlers(): void {
       }
     };
 
-    const [ollamaInstalled, claudeCli, codexCli, geminiCli] = await Promise.all([
-      checkBin("ollama"),
-      checkBin("claude"),
-      checkBin("codex"),
-      checkBin("gemini"),
-    ]);
+    const [ollamaInstalled, whisperCli, mlxWhisper, claudeCli, codexCli, geminiCli] =
+      await Promise.all([
+        checkBin("ollama"),
+        checkBin("whisper-cli"),
+        checkBin("mlx_whisper"),
+        checkBin("claude"),
+        checkBin("codex"),
+        checkBin("gemini"),
+      ]);
+
+    const whisperModelPaths = [
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
+    ];
+    const whisperReady = Boolean(
+      mlxWhisper || (whisperCli && whisperModelPaths.some((p) => fs.existsSync(p)))
+    );
 
     const screenAccess =
       process.platform === "darwin"
@@ -499,6 +512,7 @@ function registerIpcHandlers(): void {
       ollamaRunning,
       installedModels,
       modelPulled,
+      whisperReady,
       availableClis: {
         claude: claudeCli,
         codex: codexCli,
@@ -609,6 +623,50 @@ function registerIpcHandlers(): void {
     }
   });
 
+  ipcMain.handle("whisper:install", async () => {
+    const modelDir = path.join(os.homedir(), ".cache", "whisper");
+    const modelPath = path.join(modelDir, "ggml-tiny.en.bin");
+    const manualCommands = [
+      "brew install whisper-cpp",
+      `mkdir -p "${modelDir}" && curl -L -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin`,
+    ];
+    if (process.platform !== "darwin") {
+      return {
+        ok: false,
+        manualCommands: ["pip install faster-whisper"],
+        error: "Install faster-whisper or add an OpenAI/Gemini key for voice.",
+      };
+    }
+    try {
+      const extraPath = `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`;
+      const hasWhisper = await new Promise<boolean>((resolve) => {
+        exec("which whisper-cli", { env: { ...process.env, PATH: extraPath } }, (err) =>
+          resolve(!err)
+        );
+      });
+      if (!hasWhisper) {
+        await execAsync("brew install whisper-cpp", {
+          timeout: 180000,
+          env: { ...process.env, PATH: extraPath },
+        });
+      }
+      if (!fs.existsSync(modelPath)) {
+        fs.mkdirSync(modelDir, { recursive: true });
+        await execAsync(
+          `curl -fSL -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin`,
+          { timeout: 180000 }
+        );
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        manualCommands,
+        error: err instanceof Error ? err.message : "Whisper install failed",
+      };
+    }
+  });
+
   ipcMain.handle("updater:get-state", () => updateState);
   ipcMain.handle("updater:check", () => checkForUpdates());
   ipcMain.handle("updater:download", async () => {
@@ -644,6 +702,12 @@ app.whenReady().then(() => {
   if (process.platform === "darwin") {
     app.dock?.hide();
   }
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => {
+    cb(permission === "media" || permission === "mediaKeySystem");
+  });
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
+    return permission === "media";
+  });
   settings = loadSettings();
   liveEngine = new LiveContextEngine(
     () => settings,

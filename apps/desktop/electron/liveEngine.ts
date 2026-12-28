@@ -34,7 +34,7 @@ export interface LiveSolveEvent {
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
 const AUTO_POLL_MS = 1600;
-const MIN_AUTO_COOLDOWN_MS = 4500;
+const MIN_AUTO_COOLDOWN_MS = 3500;
 
 export class LiveContextEngine {
   private timer: NodeJS.Timeout | null = null;
@@ -90,7 +90,7 @@ export class LiveContextEngine {
       !settings.frozen &&
       !this.solving &&
       (settings.mode === "interview" || settings.mode === "duo") &&
-      (clean.endsWith("?") || wordCount >= 5) &&
+      (clean.endsWith("?") || wordCount >= 3) &&
       fullWindow !== this.lastSolvedTranscript &&
       now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS
     ) {
@@ -108,9 +108,11 @@ export class LiveContextEngine {
     this.transcribing = true;
     this.onStatus("Transcribing audio...");
     try {
-      const text = await transcribeAudioChunk(wavBase64, settings);
-      if (text) {
-        this.appendTranscript(text);
+      const result = await transcribeAudioChunk(wavBase64, settings);
+      if (result.text) {
+        this.appendTranscript(result.text);
+      } else if (result.error) {
+        this.onStatus(result.error);
       } else {
         this.onStatus("Listening");
       }

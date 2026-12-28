@@ -17,7 +17,7 @@ const MODE_META: Record<HudMode, { label: string; badge: string }> = {
 
 export function HudView({ settings }: { settings: AppSettings }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { listening, lastPhrase } = useVoiceContext(
+  const { listening, lastPhrase, micError } = useVoiceContext(
     settings.liveModeEnabled && !settings.frozen
   );
   const [activityPhase, setActivityPhase] = useState<
@@ -204,29 +204,38 @@ export function HudView({ settings }: { settings: AppSettings }) {
       {!settings.frozen &&
         (settings.liveModeEnabled ||
           transcriptHistory.length > 0 ||
+          micError ||
           activityPhase === "transcribing") && (
           <div
             style={{
               padding: "6px 14px",
               borderBottom: "1px solid rgba(255,255,255,0.08)",
-              background: "rgba(16, 185, 129, 0.08)",
+              background: micError
+                ? "rgba(239, 68, 68, 0.14)"
+                : "rgba(16, 185, 129, 0.08)",
               fontSize: 11,
               lineHeight: 1.4,
-              color: "#a7f3d0",
+              color: micError ? "#fca5a5" : "#a7f3d0",
               display: "-webkit-box",
               WebkitLineClamp: 2,
               WebkitBoxOrient: "vertical",
               overflow: "hidden",
             }}
           >
-            <strong style={{ color: "#34d399" }}>
-              {activityPhase === "transcribing" ? "Transcribing: " : "Audio: "}
+            <strong style={{ color: micError ? "#f87171" : "#34d399" }}>
+              {micError
+                ? "Mic Error: "
+                : activityPhase === "transcribing"
+                  ? "Transcribing: "
+                  : "Audio: "}
             </strong>
-            {transcriptHistory.length > 0
-              ? transcriptHistory.join(" • ")
-              : listening
-                ? "Listening for interviewer & candidate speech..."
-                : "Mic ready — press ⌘⌥L for Autonomous or ⌘⌥A for Audio Prompt."}
+            {micError
+              ? micError
+              : transcriptHistory.length > 0
+                ? transcriptHistory.join(" • ")
+                : listening
+                  ? "Listening for interviewer & candidate speech..."
+                  : "Mic ready — press ⌘⌥L for Autonomous or ⌘⌥A for Audio Prompt."}
           </div>
         )}
 

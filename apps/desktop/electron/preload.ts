@@ -13,6 +13,7 @@ export interface HardwareInspectResult {
   ollamaRunning: boolean;
   installedModels: string[];
   modelPulled: boolean;
+  whisperReady: boolean;
   availableClis: {
     claude: boolean;
     codex: boolean;
@@ -72,6 +73,11 @@ const api = {
     manualCommand?: string;
     error?: string;
   }> => ipcRenderer.invoke("ollama:pull", modelName),
+  installWhisper: (): Promise<{
+    ok: boolean;
+    manualCommands?: string[];
+    error?: string;
+  }> => ipcRenderer.invoke("whisper:install"),
 
   getUpdateState: (): Promise<UpdateState> => ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke("updater:check"),

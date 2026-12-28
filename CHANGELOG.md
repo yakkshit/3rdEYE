@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.17] - 2026-12-28
+
+### Fixed & Added
+- **Fixed Stuck "Listening" Audio Pipeline**:
+  - Added Electron `session.defaultSession` media permission handlers so `getUserMedia` is always allowed in the non-focusable HUD window.
+  - Added automatic `AudioContext.resume()` keep-alive in `useVoiceContext` so audio capture never stays suspended in a background/unfocused HUD.
+  - Lowered VAD threshold (`0.004` RMS, `0.35s` min speech) and voice auto-trigger threshold (`>= 3 words` or `?`, `3.5s` cooldown) for responsive Gemini-Live-like turns.
+  - Added explicit `Mic Error` and missing-transcriber status messages instead of failing silently.
+- **1-Click Local Whisper Installer (`whisper-cpp` + `ggml-tiny.en`)**: Added `whisper:install` and `whisperReady` status in Settings so users can install offline local Whisper with one click (with `gemini-2.5-flash` / OpenAI `whisper-1` fallback).
+
 ## [0.2.16] - 2026-12-28
 
 ### Improved
