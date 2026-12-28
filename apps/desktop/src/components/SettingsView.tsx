@@ -17,6 +17,7 @@ export function SettingsView({
     Array<{ name: string; ok: boolean; detail: string }>
   >([]);
   const [verifying, setVerifying] = useState(false);
+  const [showThirdBackupKeys, setShowThirdBackupKeys] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "0.1.0",
@@ -110,6 +111,185 @@ export function SettingsView({
             Configure local Ollama models, Auto Mode providers, Friend Mode sharing, and automatic updates.
           </p>
         </div>
+
+        {/* System Readiness Checklist */}
+        {hw && (() => {
+          const hasCloudVoice = Boolean(
+            settings.apiKeys.gemini?.trim() ||
+              settings.apiKeys.geminiBackup?.trim() ||
+              settings.apiKeys.geminiBackup2?.trim() ||
+              settings.apiKeys.openai?.trim() ||
+              settings.apiKeys.openaiBackup?.trim() ||
+              settings.apiKeys.openaiBackup2?.trim()
+          );
+          const hasAnyAiKey = Boolean(
+            hasCloudVoice ||
+              settings.apiKeys.claude?.trim() ||
+              settings.apiKeys.claudeBackup?.trim() ||
+              settings.apiKeys.claudeBackup2?.trim()
+          );
+          const checklist = [
+            {
+              label: "Screen Recording",
+              ok: hw.screenAccess === "granted",
+              detail: hw.screenAccess === "granted" ? "Connected" : "Needs permission",
+            },
+            {
+              label: "Microphone Access",
+              ok: hw.micAccess === "granted",
+              detail: hw.micAccess === "granted" ? "Connected" : "Needs permission",
+            },
+            {
+              label: "Global Shortcuts",
+              ok: hw.accessibilityTrusted,
+              detail: hw.accessibilityTrusted ? "Ready" : "Needs Accessibility",
+            },
+            {
+              label: "Local Ollama Server",
+              ok: hw.ollamaRunning,
+              detail: hw.ollamaRunning
+                ? "Running"
+                : hw.ollamaInstalled
+                  ? "Installed (stopped)"
+                  : "Not installed",
+            },
+            {
+              label: "Local AI Model",
+              ok: hw.modelPulled,
+              detail: hw.modelPulled
+                ? hw.installedModels.slice(0, 2).join(", ")
+                : "No model pulled",
+            },
+            {
+              label: "Voice Transcription",
+              ok: hw.whisperReady || hasCloudVoice,
+              detail: hw.whisperReady
+                ? "Local Whisper ready"
+                : hasCloudVoice
+                  ? "Cloud audio ready"
+                  : "Install Whisper or add key",
+            },
+            {
+              label: "AI Provider Ready",
+              ok: hw.modelPulled || hasAnyAiKey,
+              detail:
+                hasAnyAiKey && hw.modelPulled
+                  ? "Cloud + Local fallback"
+                  : hasAnyAiKey
+                    ? "Cloud ready"
+                    : hw.modelPulled
+                      ? "Local Ollama ready"
+                      : "Configure below",
+            },
+            {
+              label: "Setup & Onboarding",
+              ok: settings.onboardingComplete && settings.acceptedTerms,
+              detail: settings.onboardingComplete ? "Complete" : "Pending",
+            },
+          ];
+          const readyCount = checklist.filter((c) => c.ok).length;
+          const pct = Math.round((readyCount / checklist.length) * 100);
+          return (
+            <section
+              style={{
+                ...cardStyle,
+                borderColor: readyCount === checklist.length ? "#10b981" : "#3f3f46",
+                background: "linear-gradient(180deg, rgba(16,185,129,0.06) 0%, #111114 45%)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <div style={cardHeaderStyle}>
+                  <CheckCircle2 size={17} color={readyCount === checklist.length ? "#10b981" : "#fbbf24"} />
+                  <span>System Readiness Checklist</span>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      padding: "2px 8px",
+                      borderRadius: 999,
+                      background: readyCount === checklist.length ? "rgba(16,185,129,0.16)" : "rgba(251,191,36,0.16)",
+                      color: readyCount === checklist.length ? "#34d399" : "#fbbf24",
+                    }}
+                  >
+                    {readyCount} / {checklist.length} Ready ({pct}%)
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    style={secondaryBtnStyle}
+                    onClick={() =>
+                      void window.thirdEye?.requestAllPermissions().then(() =>
+                        window.thirdEye?.inspectHardware().then(setHw)
+                      )
+                    }
+                  >
+                    Grant Permissions
+                  </button>
+                  <button
+                    style={primaryBtnStyle}
+                    disabled={verifying}
+                    onClick={() => {
+                      setVerifying(true);
+                      void Promise.all([
+                        window.thirdEye?.inspectHardware().then(setHw),
+                        window.thirdEye?.verifyAll().then((res) => setVerifyResults(res)),
+                      ]).finally(() => setVerifying(false));
+                    }}
+                  >
+                    {verifying ? "Checking..." : "Run Live Check"}
+                  </button>
+                </div>
+              </div>
+              <div
+                style={{
+                  marginTop: 10,
+                  height: 5,
+                  borderRadius: 999,
+                  background: "#27272a",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${pct}%`,
+                    height: "100%",
+                    background: readyCount === checklist.length ? "#10b981" : "#fbbf24",
+                    transition: "width 250ms ease",
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
+                  gap: 8,
+                  marginTop: 12,
+                }}
+              >
+                {checklist.map((item) => (
+                  <div
+                    key={item.label}
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      border: `1px solid ${item.ok ? "rgba(16,185,129,0.28)" : "rgba(251,191,36,0.28)"}`,
+                      background: item.ok ? "rgba(16,185,129,0.06)" : "rgba(251,191,36,0.06)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 600, color: item.ok ? "#34d399" : "#fbbf24" }}>
+                      {item.ok ? "✓" : "!"} {item.label}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#d4d4d8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {item.detail}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Terms & Onboarding */}
         {!settings.onboardingComplete && (
@@ -440,6 +620,73 @@ export function SettingsView({
                 style={inputStyle}
               />
             </label>
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <button
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#a1a1aa",
+                fontSize: 11,
+                cursor: "pointer",
+                padding: 0,
+                textDecoration: "underline",
+              }}
+              onClick={() => setShowThirdBackupKeys((v) => !v)}
+            >
+              {showThirdBackupKeys
+                ? "Hide 3rd Backup API Keys"
+                : "Show 3rd Backup API Keys (Hidden Reserve)"}
+            </button>
+            {showThirdBackupKeys && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 10 }}>
+                <label style={labelStyle}>
+                  Gemini Key (3rd Backup)
+                  <input
+                    type="password"
+                    placeholder="AIza... (3rd reserve)"
+                    value={settings.apiKeys.geminiBackup2 ?? ""}
+                    onChange={(e) =>
+                      void onSave({
+                        ...settings,
+                        apiKeys: { ...settings.apiKeys, geminiBackup2: e.target.value },
+                      })
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  Claude Key (3rd Backup)
+                  <input
+                    type="password"
+                    placeholder="sk-ant-... (3rd reserve)"
+                    value={settings.apiKeys.claudeBackup2 ?? ""}
+                    onChange={(e) =>
+                      void onSave({
+                        ...settings,
+                        apiKeys: { ...settings.apiKeys, claudeBackup2: e.target.value },
+                      })
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  OpenAI Key (3rd Backup)
+                  <input
+                    type="password"
+                    placeholder="sk-... (3rd reserve)"
+                    value={settings.apiKeys.openaiBackup2 ?? ""}
+                    onChange={(e) =>
+                      void onSave({
+                        ...settings,
+                        apiKeys: { ...settings.apiKeys, openaiBackup2: e.target.value },
+                      })
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
             <button

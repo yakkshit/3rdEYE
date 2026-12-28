@@ -789,8 +789,10 @@ function registerIpcHandlers(): void {
     const hasCloudVoice = Boolean(
       settings.apiKeys.openai?.trim() ||
         settings.apiKeys.openaiBackup?.trim() ||
+        settings.apiKeys.openaiBackup2?.trim() ||
         settings.apiKeys.gemini?.trim() ||
-        settings.apiKeys.geminiBackup?.trim()
+        settings.apiKeys.geminiBackup?.trim() ||
+        settings.apiKeys.geminiBackup2?.trim()
     );
     results.push({
       name: "Voice Transcription",

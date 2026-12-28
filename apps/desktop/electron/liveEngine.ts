@@ -219,10 +219,13 @@ export class LiveContextEngine {
       const hasCloudKey = Boolean(
         settings.apiKeys.gemini?.trim() ||
           settings.apiKeys.geminiBackup?.trim() ||
+          settings.apiKeys.geminiBackup2?.trim() ||
           settings.apiKeys.claude?.trim() ||
           settings.apiKeys.claudeBackup?.trim() ||
+          settings.apiKeys.claudeBackup2?.trim() ||
           settings.apiKeys.openai?.trim() ||
-          settings.apiKeys.openaiBackup?.trim()
+          settings.apiKeys.openaiBackup?.trim() ||
+          settings.apiKeys.openaiBackup2?.trim()
       );
       if (
         this.ensureOllama &&
@@ -353,18 +356,21 @@ export class LiveContextEngine {
       new GeminiAdapter([
         settings.apiKeys.gemini ?? "",
         settings.apiKeys.geminiBackup ?? "",
+        settings.apiKeys.geminiBackup2 ?? "",
       ])
     );
     router.register(
       new ClaudeAdapter([
         settings.apiKeys.claude ?? "",
         settings.apiKeys.claudeBackup ?? "",
+        settings.apiKeys.claudeBackup2 ?? "",
       ])
     );
     router.register(
       new OpenAIAdapter([
         settings.apiKeys.openai ?? "",
         settings.apiKeys.openaiBackup ?? "",
+        settings.apiKeys.openaiBackup2 ?? "",
       ])
     );
     router.register(new CliAdapter("claude-cli"));

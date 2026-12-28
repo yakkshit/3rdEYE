@@ -35,8 +35,10 @@ export async function transcribeAudioChunk(
   const hasCloud = Boolean(
     settings.apiKeys.openai?.trim() ||
       settings.apiKeys.openaiBackup?.trim() ||
+      settings.apiKeys.openaiBackup2?.trim() ||
       settings.apiKeys.gemini?.trim() ||
-      settings.apiKeys.geminiBackup?.trim()
+      settings.apiKeys.geminiBackup?.trim() ||
+      settings.apiKeys.geminiBackup2?.trim()
   );
 
   // 1. Local Whisper CLI (whisper-cli / whisper-cpp / mlx_whisper / whisper)
@@ -45,16 +47,24 @@ export async function transcribeAudioChunk(
     return { text: cleanTranscript(localAttempt.text) };
   }
 
-  // 2. OpenAI Whisper API (primary + backup)
-  for (const key of [settings.apiKeys.openai, settings.apiKeys.openaiBackup]) {
+  // 2. OpenAI Whisper API (primary + backup + 3rd backup)
+  for (const key of [
+    settings.apiKeys.openai,
+    settings.apiKeys.openaiBackup,
+    settings.apiKeys.openaiBackup2,
+  ]) {
     if (key?.trim()) {
       const text = await tryOpenAiWhisper(wavBase64, key.trim());
       if (text) return { text: cleanTranscript(text) };
     }
   }
 
-  // 3. Gemini native audio understanding (primary + backup)
-  for (const key of [settings.apiKeys.gemini, settings.apiKeys.geminiBackup]) {
+  // 3. Gemini native audio understanding (primary + backup + 3rd backup)
+  for (const key of [
+    settings.apiKeys.gemini,
+    settings.apiKeys.geminiBackup,
+    settings.apiKeys.geminiBackup2,
+  ]) {
     if (key?.trim()) {
       const text = await tryGeminiAudio(wavBase64, key.trim());
       if (text) return { text: cleanTranscript(text) };

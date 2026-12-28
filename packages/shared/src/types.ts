@@ -79,9 +79,12 @@ export interface AppSettings {
   apiKeys: {
     gemini?: string;
     geminiBackup?: string;
+    geminiBackup2?: string;
     claude?: string;
     claudeBackup?: string;
+    claudeBackup2?: string;
     openai?: string;
     openaiBackup?: string;
+    openaiBackup2?: string;
   };
 }

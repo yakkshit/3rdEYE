@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.19] - 2026-12-28
+
+### Added & Improved
+- **System Readiness Checklist in Settings**: Added a visual 8-point checklist card with progress bar at the top of Settings showing live status for Screen Recording, Microphone, Global Shortcuts, Local Ollama Server, Local AI Model, Voice Transcription, AI Provider, and Onboarding — with 1-click **Grant Permissions** and **Run Live Check**.
+- **Hidden 3rd Backup API Keys**: Added collapsible 3rd reserve API key fields (`geminiBackup2`, `claudeBackup2`, `openaiBackup2`) hidden by default behind a toggle so token-heavy sessions have 3 levels of cloud keys before falling back to local Ollama.
+
 ## [0.2.18] - 2026-12-28
 
 ### Added & Fixed
