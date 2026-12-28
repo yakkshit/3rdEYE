@@ -1,6 +1,6 @@
 {
   "name": "@3rdeye/desktop",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "3rdeye capture-protected transparent AI & Duo HUD",
   "main": "dist-electron/main.js",
@@ -55,7 +55,7 @@
       "target": [
         {
           "target": "pkg",
-          "arch": ["universal"]
+          "arch": ["arm64"]
         },
         {
           "target": "dmg",
