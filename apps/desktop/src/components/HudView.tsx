@@ -31,6 +31,15 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [friendNotes, setFriendNotes] = useState<string[]>([]);
   const [friendFrame, setFriendFrame] = useState<string>("");
   const [autoShowDuo, setAutoShowDuo] = useState<boolean>(false);
+  const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!lastPhrase) return;
+    setTranscriptHistory((prev) => {
+      if (prev[prev.length - 1] === lastPhrase) return prev;
+      return [...prev.slice(-4), lastPhrase];
+    });
+  }, [lastPhrase]);
 
   useEffect(() => {
     setAutoShowDuo(false);
@@ -191,25 +200,35 @@ export function HudView({ settings }: { settings: AppSettings }) {
         </div>
       </div>
 
-      {/* Live Audio Transcript Ticker */}
-      {(lastPhrase || activityPhase === "transcribing") && !settings.frozen && (
-        <div
-          style={{
-            padding: "5px 14px",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
-            background: "rgba(16, 185, 129, 0.08)",
-            fontSize: 11,
-            color: "#a7f3d0",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {activityPhase === "transcribing"
-            ? "Transcribing audio..."
-            : `Mic: "${lastPhrase}"`}
-        </div>
-      )}
+      {/* Live 2-Line Rolling Audio Transcript Bar */}
+      {!settings.frozen &&
+        (settings.liveModeEnabled ||
+          transcriptHistory.length > 0 ||
+          activityPhase === "transcribing") && (
+          <div
+            style={{
+              padding: "6px 14px",
+              borderBottom: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(16, 185, 129, 0.08)",
+              fontSize: 11,
+              lineHeight: 1.4,
+              color: "#a7f3d0",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            <strong style={{ color: "#34d399" }}>
+              {activityPhase === "transcribing" ? "Transcribing: " : "Audio: "}
+            </strong>
+            {transcriptHistory.length > 0
+              ? transcriptHistory.join(" • ")
+              : listening
+                ? "Listening for interviewer & candidate speech..."
+                : "Mic ready — press ⌘⌥L for Autonomous or ⌘⌥A for Audio Prompt."}
+          </div>
+        )}
 
       {/* Main Content Area */}
       {settings.mode === "friend" ? (
@@ -322,79 +341,111 @@ export function HudView({ settings }: { settings: AppSettings }) {
         </div>
       ) : settings.mode === "duo" || autoShowDuo ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
-          {/* Top Half: Friend's View Area */}
+          {/* Top: Full-Size Friend's Screen */}
           <div
             style={{
-              flex: 1,
-              padding: 12,
+              flex: 1.15,
+              padding: "10px 12px",
               borderBottom: "1px solid rgba(255,255,255,0.1)",
               display: "flex",
               flexDirection: "column",
-              justifyContent: "space-between",
+              minHeight: 0,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#a1a1aa" }}>
-              <Users size={13} color="#38bdf8" />
-              <span>Friend&apos;s View Area</span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontSize: 11,
+                color: "#a1a1aa",
+                marginBottom: 6,
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Users size={13} color="#38bdf8" />
+                <span>Friend&apos;s Screen</span>
+              </span>
+              <span style={{ color: friendFrame ? "#34d399" : "#a1a1aa", fontSize: 10 }}>
+                {friendFrame ? "● Live" : "Waiting for share"}
+              </span>
             </div>
             <div
               style={{
                 flex: 1,
-                marginTop: 8,
+                minHeight: 0,
                 borderRadius: 10,
                 border: "1px dashed rgba(255,255,255,0.16)",
+                background: "rgba(0,0,0,0.4)",
                 display: "flex",
-                flexDirection: "column",
-                alignItems: friendNotes.length ? "flex-start" : "center",
-                justifyContent: friendNotes.length ? "flex-start" : "center",
-                textAlign: friendNotes.length ? "left" : "center",
-                padding: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                padding: friendFrame ? 4 : 10,
+                textAlign: "center",
                 fontSize: 12,
-                color: "#d4d4d8",
-                overflowY: "auto",
-                gap: 6,
+                color: "#a1a1aa",
               }}
             >
-              {friendFrame && (
+              {friendFrame ? (
                 <img
                   src={`data:image/jpeg;base64,${friendFrame}`}
                   alt="Friend Screen"
                   style={{
                     width: "100%",
-                    maxHeight: 150,
+                    height: "100%",
                     objectFit: "contain",
                     borderRadius: 6,
-                    background: "rgba(0,0,0,0.4)",
                   }}
                 />
-              )}
-              {!friendFrame && friendNotes.length === 0 ? (
-                <span style={{ color: "#a1a1aa" }}>
-                  Share your LAN or public link from Settings to see your friend&apos;s live screen &amp; chat here.
-                </span>
               ) : (
-                friendNotes.map((n, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      width: "100%",
-                      background: "rgba(56, 189, 248, 0.14)",
-                      borderRadius: 8,
-                      padding: "6px 8px",
-                    }}
-                  >
-                    {n}
-                  </div>
-                ))
+                <span>
+                  Share your LAN or public link from Settings to view your friend&apos;s screen here.
+                </span>
               )}
             </div>
           </div>
 
-          {/* Bottom Half: AI Responses Area */}
+          {/* Separate Friend Chat Box */}
+          {friendNotes.length > 0 && (
+            <div
+              style={{
+                maxHeight: 84,
+                padding: "8px 12px",
+                borderBottom: "1px solid rgba(255,255,255,0.1)",
+                background: "rgba(56, 189, 248, 0.08)",
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+                fontSize: 12,
+              }}
+            >
+              <div style={{ fontSize: 10, color: "#38bdf8", fontWeight: 600 }}>
+                Friend Chat
+              </div>
+              {friendNotes.map((n, i) => (
+                <div
+                  key={i}
+                  style={{
+                    background: "rgba(56, 189, 248, 0.14)",
+                    borderRadius: 6,
+                    padding: "4px 8px",
+                    color: "#f4f4f5",
+                  }}
+                >
+                  {n}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Bottom: AI Responses Area */}
           <div
             ref={scrollRef}
             style={{
               flex: 1,
+              minHeight: 0,
               padding: 12,
               overflowY: "auto",
               fontSize: 13,

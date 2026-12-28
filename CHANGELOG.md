@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.16] - 2026-12-28
+
+### Improved
+- **2-Line Rolling Transcript Bar**: Upgraded the top audio bar in the HUD to a 2-line rolling transcript (`Audio:` / `Transcribing:`) showing recent spoken phrases from both interviewer and candidate.
+- **Full-Size Duo Screen + Separate Friend Chat Box**: Separated Friend Chat into its own compact box below Friend's Screen in Duo Mode so the shared screen fills the top area at full size without being shrunk by chat messages.
+
 ## [0.2.15] - 2026-12-28
 
 ### Added & Fixed
