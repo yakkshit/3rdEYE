@@ -1,10 +1,12 @@
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
   globalShortcut,
   ipcMain,
   Menu,
   screen,
+  shell,
   systemPreferences,
   Tray,
   nativeImage,
@@ -341,6 +343,33 @@ function detectHardwareSpec(): HardwareSpec {
   };
 }
 
+async function ensureOllamaRunning(): Promise<boolean> {
+  const isUp = async () =>
+    fetch("http://127.0.0.1:11434/api/tags", {
+      signal: AbortSignal.timeout(1000),
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
+
+  if (await isUp()) return true;
+
+  try {
+    const { spawn } = await import("node:child_process");
+    const srv = spawn("ollama", ["serve"], {
+      detached: true,
+      stdio: "ignore",
+    });
+    srv.unref();
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (await isUp()) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle("settings:get", () => settings);
   ipcMain.handle("settings:save", (_e, next: AppSettings) => {
@@ -365,7 +394,84 @@ function registerIpcHandlers(): void {
       process.platform === "darwin"
         ? systemPreferences.getMediaAccessStatus("screen")
         : "granted";
-    return { spec, recommendation, ollamaInstalled, screenAccess };
+    const micAccess =
+      process.platform === "darwin"
+        ? systemPreferences.getMediaAccessStatus("microphone")
+        : "granted";
+    const accessibilityTrusted =
+      process.platform === "darwin"
+        ? systemPreferences.isTrustedAccessibilityClient(false)
+        : true;
+
+    let modelPulled = false;
+    if (ollamaInstalled) {
+      await ensureOllamaRunning();
+      try {
+        const res = await fetch("http://127.0.0.1:11434/api/tags", {
+          signal: AbortSignal.timeout(1500),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            models?: Array<{ name?: string }>;
+          };
+          modelPulled = Boolean(
+            data.models?.some((m) =>
+              m.name?.startsWith(recommendation.textModel.split(":")[0] ?? "")
+            )
+          );
+        }
+      } catch {
+        modelPulled = false;
+      }
+    }
+
+    return {
+      spec,
+      recommendation,
+      ollamaInstalled,
+      modelPulled,
+      screenAccess,
+      micAccess,
+      accessibilityTrusted,
+    };
+  });
+
+  ipcMain.handle("permissions:request-all", async () => {
+    if (process.platform === "darwin") {
+      try {
+        await systemPreferences.askForMediaAccess("microphone");
+      } catch {
+        // ignore if already denied
+      }
+      systemPreferences.isTrustedAccessibilityClient(true);
+      try {
+        await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: { width: 1, height: 1 },
+        });
+      } catch {
+        // triggers macOS Screen Recording prompt
+      }
+      if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+        await shell.openExternal(
+          "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+        );
+      }
+    }
+    return {
+      screenAccess:
+        process.platform === "darwin"
+          ? systemPreferences.getMediaAccessStatus("screen")
+          : "granted",
+      micAccess:
+        process.platform === "darwin"
+          ? systemPreferences.getMediaAccessStatus("microphone")
+          : "granted",
+      accessibilityTrusted:
+        process.platform === "darwin"
+          ? systemPreferences.isTrustedAccessibilityClient(false)
+          : true,
+    };
   });
 
   ipcMain.handle("ollama:install", async () => {
@@ -396,32 +502,29 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle("ollama:pull", async (_e, modelName: string) => {
     try {
-      // Ensure local Ollama server is running before pulling
-      const alive = await fetch("http://127.0.0.1:11434/api/tags", {
-        signal: AbortSignal.timeout(1000),
-      })
-        .then((r) => r.ok)
-        .catch(() => false);
-
-      if (!alive) {
-        const { spawn } = await import("node:child_process");
-        const srv = spawn("ollama", ["serve"], {
-          detached: true,
-          stdio: "ignore",
-        });
-        srv.unref();
-        for (let i = 0; i < 10; i++) {
-          await new Promise((r) => setTimeout(r, 500));
-          const ready = await fetch("http://127.0.0.1:11434/api/tags", {
-            signal: AbortSignal.timeout(800),
-          })
-            .then((r) => r.ok)
-            .catch(() => false);
-          if (ready) break;
-        }
+      const ready = await ensureOllamaRunning();
+      if (!ready) {
+        return {
+          ok: false,
+          manualCommand: `ollama serve & ollama pull ${modelName}`,
+          error: "Could not start Ollama server automatically.",
+        };
       }
 
-      await execAsync(`ollama pull ${modelName}`, { timeout: 300000 });
+      const res = await fetch("http://127.0.0.1:11434/api/pull", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: modelName, stream: false }),
+        signal: AbortSignal.timeout(600000),
+      });
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          manualCommand: `ollama pull ${modelName}`,
+          error: `Ollama pull returned ${res.status}: ${await res.text()}`,
+        };
+      }
       return { ok: true };
     } catch (err) {
       return {

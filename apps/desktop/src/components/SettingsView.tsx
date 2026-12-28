@@ -45,7 +45,23 @@ export function SettingsView({
 
   useEffect(() => {
     if (!window.thirdEye) return;
-    void window.thirdEye.inspectHardware().then(setHw);
+    void window.thirdEye.inspectHardware().then((res) => {
+      setHw(res);
+      if (res.ollamaInstalled && !res.modelPulled) {
+        setInstallMsg(`Auto-downloading ${res.recommendation.textModel} via Ollama...`);
+        void window.thirdEye
+          ?.pullOllamaModel(res.recommendation.textModel)
+          .then((pullRes) => {
+            if (pullRes.ok) {
+              setInstallMsg(`${res.recommendation.textModel} is ready!`);
+              void window.thirdEye?.inspectHardware().then(setHw);
+            } else {
+              setInstallMsg(pullRes.error ?? "Run manually:");
+              if (pullRes.manualCommand) setManualCmds([pullRes.manualCommand]);
+            }
+          });
+      }
+    });
     void window.thirdEye.getUpdateState().then(setUpdateState);
     void window.thirdEye.getFriendShareState().then(setFriendState);
     const unsubUpdate = window.thirdEye.onUpdateState(setUpdateState);
@@ -107,18 +123,43 @@ export function SettingsView({
             <p style={{ margin: "0 0 12px", fontSize: 12, color: "#a1a1aa", lineHeight: 1.5 }}>
               3rdeye is MIT open-source and local-first. Screen captures and audio stay on your machine unless you enable a cloud provider or start a Friend Mode stream.
             </p>
-            <button
-              style={primaryBtnStyle}
-              onClick={() =>
-                void onSave({
-                  ...settings,
-                  acceptedTerms: true,
-                  onboardingComplete: true,
-                })
-              }
-            >
-              Accept Terms &amp; Complete Onboarding
-            </button>
+            {hw && (
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12, fontSize: 12 }}>
+                <span style={{ color: hw.screenAccess === "granted" ? "#34d399" : "#fbbf24" }}>
+                  Screen: {hw.screenAccess}
+                </span>
+                <span style={{ color: hw.micAccess === "granted" ? "#34d399" : "#fbbf24" }}>
+                  Mic: {hw.micAccess}
+                </span>
+                <span style={{ color: hw.accessibilityTrusted ? "#34d399" : "#fbbf24" }}>
+                  Shortcuts: {hw.accessibilityTrusted ? "granted" : "needs permission"}
+                </span>
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                style={secondaryBtnStyle}
+                onClick={() =>
+                  void window.thirdEye?.requestAllPermissions().then(() =>
+                    window.thirdEye?.inspectHardware().then(setHw)
+                  )
+                }
+              >
+                Grant All Permissions
+              </button>
+              <button
+                style={primaryBtnStyle}
+                onClick={() =>
+                  void onSave({
+                    ...settings,
+                    acceptedTerms: true,
+                    onboardingComplete: true,
+                  })
+                }
+              >
+                Accept Terms &amp; Complete Onboarding
+              </button>
+            </div>
           </section>
         )}
 
@@ -146,25 +187,29 @@ export function SettingsView({
                   <>
                     <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6 }}>
                       <CheckCircle2 size={15} /> Ollama is installed
+                      {hw.modelPulled ? ` • ${hw.recommendation.textModel} ready` : ""}
                     </span>
-                    <button
-                      style={primaryBtnStyle}
-                      onClick={() => {
-                        setInstallMsg(`Pulling ${hw.recommendation.textModel}...`);
-                        void window.thirdEye
-                          ?.pullOllamaModel(hw.recommendation.textModel)
-                          .then((r) => {
-                            if (r.ok) {
-                              setInstallMsg(`Pulled ${hw.recommendation.textModel} successfully!`);
-                            } else {
-                              setInstallMsg(r.error ?? "Run manually:");
-                              if (r.manualCommand) setManualCmds([r.manualCommand]);
-                            }
-                          });
-                      }}
-                    >
-                      Pull {hw.recommendation.textModel}
-                    </button>
+                    {!hw.modelPulled && (
+                      <button
+                        style={primaryBtnStyle}
+                        onClick={() => {
+                          setInstallMsg(`Pulling ${hw.recommendation.textModel}...`);
+                          void window.thirdEye
+                            ?.pullOllamaModel(hw.recommendation.textModel)
+                            .then((r) => {
+                              if (r.ok) {
+                                setInstallMsg(`Pulled ${hw.recommendation.textModel} successfully!`);
+                                void window.thirdEye?.inspectHardware().then(setHw);
+                              } else {
+                                setInstallMsg(r.error ?? "Run manually:");
+                                if (r.manualCommand) setManualCmds([r.manualCommand]);
+                              }
+                            });
+                        }}
+                      >
+                        Pull {hw.recommendation.textModel}
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button style={primaryBtnStyle} onClick={() => void handleInstallOllama()}>
