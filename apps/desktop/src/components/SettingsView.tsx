@@ -13,6 +13,10 @@ export function SettingsView({
   const [hw, setHw] = useState<HardwareInspectResult | null>(null);
   const [installMsg, setInstallMsg] = useState<string>("");
   const [manualCmds, setManualCmds] = useState<string[]>([]);
+  const [verifyResults, setVerifyResults] = useState<
+    Array<{ name: string; ok: boolean; detail: string }>
+  >([]);
+  const [verifying, setVerifying] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "0.1.0",
@@ -249,7 +253,42 @@ export function SettingsView({
                     Install Local Whisper (75MB)
                   </button>
                 )}
+                <button
+                  style={primaryBtnStyle}
+                  disabled={verifying}
+                  onClick={() => {
+                    setVerifying(true);
+                    void window.thirdEye
+                      ?.verifyAll()
+                      .then((res) => setVerifyResults(res))
+                      .finally(() => setVerifying(false));
+                  }}
+                >
+                  {verifying ? "Testing..." : "Verify Everything (Screen, Ollama, Voice)"}
+                </button>
               </div>
+              {verifyResults.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: 10,
+                    borderRadius: 8,
+                    background: "rgba(255,255,255,0.03)",
+                    border: "1px solid #27272a",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    fontSize: 12,
+                  }}
+                >
+                  {verifyResults.map((r) => (
+                    <div key={r.name} style={{ color: r.ok ? "#34d399" : "#f87171" }}>
+                      <strong>{r.ok ? "✓" : "✗"} {r.name}:</strong>{" "}
+                      <span style={{ color: "#e4e4e7" }}>{r.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {installMsg && <div style={{ fontSize: 12, color: "#fbbf24" }}>{installMsg}</div>}
               {manualCmds.length > 0 && (
                 <pre style={preStyle}>{manualCmds.join("\n")}</pre>

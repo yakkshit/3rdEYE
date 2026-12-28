@@ -32,6 +32,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [friendFrame, setFriendFrame] = useState<string>("");
   const [autoShowDuo, setAutoShowDuo] = useState<boolean>(false);
   const [transcriptHistory, setTranscriptHistory] = useState<string[]>([]);
+  const [mouseInteractive, setMouseInteractive] = useState<boolean>(false);
 
   useEffect(() => {
     if (!lastPhrase) return;
@@ -58,6 +59,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
         el.scrollBy({ left: deltaX, behavior: "smooth" });
       });
     });
+    const unsubMouse = window.thirdEye.onHudMouseMode(setMouseInteractive);
     const unsubSolve = window.thirdEye.onSolveNow(() => {
       setActivityPhase("processing");
       setStatusNote("Processing screen & audio...");
@@ -102,6 +104,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
     return () => {
       unsubScroll();
       unsubScrollX();
+      unsubMouse();
       unsubSolve();
       unsubAskAudio();
       unsubResult();
@@ -127,7 +130,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
         textShadow: "0 1px 2px rgba(0, 0, 0, 0.85)",
         color: "#f4f4f5",
         overflow: "hidden",
-        userSelect: "none",
+        userSelect: mouseInteractive ? "text" : "none",
       }}
     >
       {/* Top Status Header */}
@@ -155,6 +158,19 @@ export function HudView({ settings }: { settings: AppSettings }) {
           >
             {modeInfo.label}
           </span>
+          {mouseInteractive && (
+            <span
+              style={{
+                fontSize: 10,
+                padding: "2px 7px",
+                borderRadius: 999,
+                background: "rgba(56, 189, 248, 0.2)",
+                color: "#38bdf8",
+              }}
+            >
+              Mouse ON
+            </span>
+          )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#a1a1aa" }}>
           {settings.frozen ? (

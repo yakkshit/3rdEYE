@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.18] - 2026-12-28
+
+### Added & Fixed
+- **Toggle Mouse Interaction on HUD (`⌘⌥I` / `Ctrl+Alt+I`)**: Added `toggleMouse` shortcut so you can toggle HUD click-through off whenever you want to scroll, click, or select/copy text with your mouse (`Mouse ON` badge in header).
+- **1-Click "Verify Everything (Screen, Ollama, Voice)"**: Added a real end-to-end diagnostic check in Settings that tests Screen Capture, runs a live `POST /api/chat` inference test on Local Ollama, and checks Voice/Whisper readiness with exact latency and errors.
+- **Fixed Ollama Launch PATH & Low-End Open-Weight Multimodal Model (`gemma3:4b`)**: Fixed `ensureOllamaRunning()` failing to find `/opt/homebrew/bin/ollama` when launched from `/Applications`, and updated light/balanced vision recommendations to Google's open-weight `gemma3:4b` (3.3GB).
+- **Fixed Voice Queue & Stuck "Transcribing audio..."**: Lowered voice trigger to `>= 2 words` or `?` (`2.5s` cooldown), queued `pendingVoiceSolve` if a solve is already in flight, and always reset status cleanly if audio was silence/error.
+
 ## [0.2.17] - 2026-12-28
 
 ### Fixed & Added

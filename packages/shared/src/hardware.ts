@@ -15,17 +15,17 @@ export function recommendOllamaModels(spec: HardwareSpec): OllamaModelRecommenda
     return {
       tier: "balanced",
       textModel: "qwen2.5-coder:7b",
-      visionModel: "llama3.2-vision:11b",
+      visionModel: "gemma3:4b",
       whisperModel: "base",
-      reason: `${spec.totalRamGb} GB RAM detected — balanced 7B coder + vision setup for smooth live responses.`,
+      reason: `${spec.totalRamGb} GB RAM detected — balanced 7B coder + Gemma 3 4B multimodal setup for smooth live responses.`,
     };
   }
 
   return {
     tier: "light",
     textModel: "qwen2.5-coder:3b",
-    visionModel: "moondream:latest",
+    visionModel: "gemma3:4b",
     whisperModel: "tiny",
-    reason: `${spec.totalRamGb} GB RAM detected — lightweight models selected to keep CPU/RAM responsive during calls.`,
+    reason: `${spec.totalRamGb} GB RAM detected — lightweight Qwen 3B + Gemma 3 4B multimodal models selected to stay fast during calls.`,
   };
 }

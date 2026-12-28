@@ -34,13 +34,14 @@ export interface LiveSolveEvent {
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
 const AUTO_POLL_MS = 1600;
-const MIN_AUTO_COOLDOWN_MS = 3500;
+const MIN_AUTO_COOLDOWN_MS = 2500;
 
 export class LiveContextEngine {
   private timer: NodeJS.Timeout | null = null;
   private lastFrameHash = "";
   private lastAutoSolveAt = 0;
   private solving = false;
+  private pendingVoiceSolve = false;
   private transcribing = false;
   private lastSolvedTranscript = "";
   private transcript: TranscriptEntry[] = [];
@@ -88,15 +89,17 @@ export class LiveContextEngine {
     if (
       settings.liveModeEnabled &&
       !settings.frozen &&
-      !this.solving &&
       (settings.mode === "interview" || settings.mode === "duo") &&
-      (clean.endsWith("?") || wordCount >= 3) &&
-      fullWindow !== this.lastSolvedTranscript &&
-      now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS
+      (clean.endsWith("?") || wordCount >= 2) &&
+      fullWindow !== this.lastSolvedTranscript
     ) {
-      this.lastAutoSolveAt = now;
-      this.lastSolvedTranscript = fullWindow;
-      void this.solve("voice");
+      if (this.solving) {
+        this.pendingVoiceSolve = true;
+      } else if (now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS) {
+        this.lastAutoSolveAt = now;
+        this.lastSolvedTranscript = fullWindow;
+        void this.solve("voice");
+      }
     }
   }
 
@@ -116,6 +119,10 @@ export class LiveContextEngine {
       } else {
         this.onStatus("Listening");
       }
+    } catch (err) {
+      this.onStatus(
+        err instanceof Error ? `Audio error: ${err.message}` : "Listening"
+      );
     } finally {
       this.transcribing = false;
     }
@@ -328,6 +335,12 @@ export class LiveContextEngine {
     } finally {
       clearTimeout(watchdog);
       this.solving = false;
+      if (this.pendingVoiceSolve) {
+        this.pendingVoiceSolve = false;
+        this.lastAutoSolveAt = Date.now();
+        this.lastSolvedTranscript = this.getTranscriptWindow();
+        void this.solve("voice");
+      }
     }
   }
 
