@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.28] - 2026-12-28
+
+### Fixed
+- **Fixed Local Ollama Not Seeing Screen Code (macOS Vision OCR Fix)**:
+  - Replaced `swift`/`swiftc` OCR (which failed silently on macOS machines with Xcode CLT / SDK version mismatches) with native `/usr/bin/osascript -l JavaScript` (`VNImageRequestHandler` + `VNRecognizeTextRequest`), which works out-of-the-box on every Mac with zero compiler dependencies so local models (`qwen2.5-coder:3b`, `gemma3:4b`) always read the code on screen.
+- **Technical Copilot Focus**: Updated the system prompt so the assistant never critiques candidate engagement/tone and always outputs direct technical solutions, optimal code, and complexity.
+
 ## [0.2.27] - 2026-12-28
 
 ### Fixed & Added

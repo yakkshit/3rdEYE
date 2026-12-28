@@ -268,8 +268,8 @@ export class LiveContextEngine {
 
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? `Latest Spoken Input: "${this.latestUtterance || transcriptWindow}"\n\nAnswer ONLY this latest spoken question or follow-up concisely using the conversation history and current screen. If it builds on your prior answer, extend it directly instead of repeating the whole solution. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and complexity.`
-          : "Analyze the current screen and audio context to help the candidate crack the interview. Lead with a 1-sentence intuition to say out loud, then clean optimal code and complexity + edge cases.";
+          ? `Latest Spoken Input: "${this.latestUtterance || transcriptWindow}"\n\nAnswer ONLY this latest spoken technical question or follow-up concisely using the conversation history and current screen. If there is code on screen, reference and solve it directly. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and complexity.`
+          : "Solve the current coding problem, technical question, or error shown on screen. Lead with a 1-sentence intuition to say out loud, then clean optimal code and complexity + edge cases.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
@@ -284,7 +284,7 @@ export class LiveContextEngine {
 
       const router = this.buildRouter(settings);
       const systemPrompt =
-        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and complexity + edge cases. Keep prose tight, remember prior turns for follow-ups, and NEVER use LaTeX dollar signs like $O(1)$ — write plain complexity like `O(1)` or `O(n log n)`.";
+        "You are 3rdeye, a real-time technical interview copilot. NEVER critique or comment on the candidate's engagement, tone, or behavior. ONLY output direct technical solutions: a crisp 1-sentence approach to speak aloud, clean bug-free optimal code for the problem on screen, and complexity + edge cases. Keep prose tight and NEVER use LaTeX dollar signs like $O(1)$ — write plain complexity like `O(1)` or `O(n log n)`.";
 
       const emitChunk = (chunk: {
         text: string;
@@ -446,75 +446,34 @@ async function captureViaMacScreencapture(): Promise<Electron.NativeImage | null
   }
 }
 
-let compiledOcrBinPromise: Promise<string | null> | null = null;
-
-async function ensureCompiledOcrBinary(): Promise<string | null> {
-  if (compiledOcrBinPromise) return compiledOcrBinPromise;
-  compiledOcrBinPromise = (async () => {
-    const binPath = path.join(os.tmpdir(), "3rdeye-ocr-bin");
-    if (fs.existsSync(binPath)) return binPath;
-    const srcPath = path.join(os.tmpdir(), "3rdeye-ocr.swift");
-    const swiftSource = `
-import Foundation
-import Vision
-import AppKit
-let url = URL(fileURLWithPath: CommandLine.arguments[1])
-if let img = NSImage(contentsOf: url), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-  let req = VNRecognizeTextRequest()
-  req.recognitionLevel = .fast
-  let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-  try? handler.perform([req])
-  let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-  print(lines.joined(separator: "\\n"))
-}
-`;
-    try {
-      fs.writeFileSync(srcPath, swiftSource);
-      await execFileAsync("/usr/bin/swiftc", ["-O", srcPath, "-o", binPath], {
-        timeout: 15000,
-      });
-      return binPath;
-    } catch {
-      return null;
-    } finally {
-      fs.unlink(srcPath, () => {});
-    }
-  })();
-  return compiledOcrBinPromise;
-}
-
 async function extractTextOnMac(base64Jpeg: string): Promise<string> {
   const tmpFile = path.join(os.tmpdir(), `3rdeye-ocr-${Date.now()}.jpg`);
   try {
     fs.writeFileSync(tmpFile, Buffer.from(base64Jpeg, "base64"));
-    const binPath = await ensureCompiledOcrBinary();
-    if (binPath) {
-      const { stdout } = await execFileAsync(binPath, [tmpFile], {
-        timeout: 1500,
-        maxBuffer: 512 * 1024,
-      });
-      return stdout;
-    }
-    const swiftScript = `
-import Foundation
-import Vision
-import AppKit
-let url = URL(fileURLWithPath: CommandLine.arguments[1])
-if let img = NSImage(contentsOf: url), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-  let req = VNRecognizeTextRequest()
-  req.recognitionLevel = .fast
-  let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-  try? handler.perform([req])
-  let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-  print(lines.joined(separator: "\\n"))
+    const jxaScript = `
+ObjC.import("Foundation");
+ObjC.import("Vision");
+const url = $.NSURL.fileURLWithPath(${JSON.stringify(tmpFile)});
+const req = $.VNRecognizeTextRequest.alloc.init;
+const handler = $.VNImageRequestHandler.alloc.initWithURLOptions(url, $.NSDictionary.dictionary);
+handler.performRequestsError($([req]), Ref());
+const results = req.results;
+const lines = [];
+if (results) {
+  for (let i = 0; i < results.count; i++) {
+    const obs = results.objectAtIndex(i);
+    const cand = obs.topCandidates(1);
+    if (cand && cand.count > 0) lines.push(cand.objectAtIndex(0).string.js);
+  }
 }
+lines.join("\\n");
 `;
     const { stdout } = await execFileAsync(
-      "/usr/bin/swift",
-      ["-e", swiftScript, tmpFile],
-      { timeout: 2500, maxBuffer: 512 * 1024 }
+      "/usr/bin/osascript",
+      ["-l", "JavaScript", "-e", jxaScript],
+      { timeout: 4500, maxBuffer: 512 * 1024 }
     );
-    return stdout;
+    return stdout.trim();
   } catch {
     return "";
   } finally {
