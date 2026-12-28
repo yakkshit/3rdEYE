@@ -23,6 +23,25 @@ export function SettingsView({
     publicUrl?: string;
     error?: string;
   }>({ active: false });
+  const [lastKeyPressed, setLastKeyPressed] = useState<string>(
+    "Press any shortcut combo (e.g. Ctrl+Alt+Up) to test..."
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.ctrlKey && !e.altKey && !e.metaKey) return;
+      const parts = [
+        e.metaKey ? "Cmd" : "",
+        e.ctrlKey ? "Ctrl" : "",
+        e.altKey ? "Alt/Opt" : "",
+        e.shiftKey ? "Shift" : "",
+        e.key,
+      ].filter(Boolean);
+      setLastKeyPressed(`Detected: ${parts.join(" + ")}`);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!window.thirdEye) return;
@@ -171,6 +190,29 @@ export function SettingsView({
                 style={inputStyle}
               />
             </label>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#d4d4d8" }}>
+            <input
+              type="checkbox"
+              checked={settings.liveModeEnabled}
+              onChange={(e) =>
+                void onSave({ ...settings, liveModeEnabled: e.target.checked })
+              }
+            />
+            Enable Local Live Mode (auto screen-diff + voice transcript context)
+          </label>
+          <div
+            style={{
+              marginTop: 10,
+              padding: "8px 10px",
+              borderRadius: 8,
+              background: "#09090b",
+              border: "1px solid #27272a",
+              fontSize: 12,
+              color: "#34d399",
+            }}
+          >
+            {lastKeyPressed}
           </div>
         </section>
 
