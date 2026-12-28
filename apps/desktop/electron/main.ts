@@ -431,7 +431,7 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   liveEngine?.stop();
-  friendServer?.stop();
+  friendServer?.stop(true);
   globalShortcut.unregisterAll();
 });
 

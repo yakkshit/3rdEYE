@@ -93,12 +93,18 @@ export function SettingsView({
 
         {/* Terms & Onboarding */}
         {!settings.onboardingComplete && (
-          <section style={cardStyle}>
+          <section style={{ ...cardStyle, borderColor: "#10b981" }}>
             <div style={cardHeaderStyle}>
               <Shield size={17} color="#10b981" />
-              <span>Welcome &amp; Privacy Agreement</span>
+              <span>First-Run Onboarding Checklist</span>
             </div>
-            <p style={{ margin: "8px 0 12px", fontSize: 13, color: "#d4d4d8", lineHeight: 1.5 }}>
+            <ol style={{ margin: "10px 0 12px", paddingLeft: 18, fontSize: 13, color: "#d4d4d8", lineHeight: 1.7 }}>
+              <li>Review &amp; accept local-first MIT Terms &amp; Privacy below.</li>
+              <li>Verify Ollama &amp; pull your recommended model in <strong>Hardware &amp; Local AI</strong>.</li>
+              <li>Test your <strong>Cmd/Ctrl+Option</strong> shortcuts &amp; HUD transparency slider.</li>
+              <li>Optional: Start <strong>Friend Mode</strong> to get a LAN + free public sharing URL.</li>
+            </ol>
+            <p style={{ margin: "0 0 12px", fontSize: 12, color: "#a1a1aa", lineHeight: 1.5 }}>
               3rdeye is MIT open-source and local-first. Screen captures and audio stay on your machine unless you enable a cloud provider or start a Friend Mode stream.
             </p>
             <button
