@@ -23,6 +23,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [aiResponse, setAiResponse] = useState<string>("");
   const [activeModelLabel, setActiveModelLabel] = useState<string>(settings.model);
   const [friendNotes, setFriendNotes] = useState<string[]>([]);
+  const [friendFrame, setFriendFrame] = useState<string>("");
 
   useEffect(() => {
     if (!window.thirdEye) return;
@@ -43,12 +44,16 @@ export function HudView({ settings }: { settings: AppSettings }) {
     const unsubFriend = window.thirdEye.onFriendNote((msg) => {
       setFriendNotes((prev) => [...prev.slice(-8), msg.note]);
     });
+    const unsubFriendFrame = window.thirdEye.onFriendFrame((base64) => {
+      setFriendFrame(base64);
+    });
     return () => {
       unsubScroll();
       unsubSolve();
       unsubResult();
       unsubStatus();
       unsubFriend();
+      unsubFriendFrame();
     };
   }, []);
 
@@ -152,9 +157,22 @@ export function HudView({ settings }: { settings: AppSettings }) {
                 gap: 6,
               }}
             >
-              {friendNotes.length === 0 ? (
+              {friendFrame && (
+                <img
+                  src={`data:image/jpeg;base64,${friendFrame}`}
+                  alt="Friend Screen"
+                  style={{
+                    width: "100%",
+                    maxHeight: 150,
+                    objectFit: "contain",
+                    borderRadius: 6,
+                    background: "rgba(0,0,0,0.4)",
+                  }}
+                />
+              )}
+              {!friendFrame && friendNotes.length === 0 ? (
                 <span style={{ color: "#a1a1aa" }}>
-                  Share your LAN or cloudflared link from Settings to see your friend&apos;s live notes &amp; hints here.
+                  Share your LAN or public link from Settings to see your friend&apos;s live screen &amp; chat here.
                 </span>
               ) : (
                 friendNotes.map((n, i) => (
@@ -162,7 +180,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
                     key={i}
                     style={{
                       width: "100%",
-                      background: "rgba(56, 189, 248, 0.1)",
+                      background: "rgba(56, 189, 248, 0.14)",
                       borderRadius: 8,
                       padding: "6px 8px",
                     }}

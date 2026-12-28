@@ -28,6 +28,7 @@ export class FriendShareServer {
   constructor(
     private readonly getLatestFrame: () => Promise<string | null>,
     private readonly onFriendNote: (msg: FriendMessage) => void,
+    private readonly onFriendFrame: (base64Jpeg: string) => void,
     private readonly onStateChange: (state: FriendShareState) => void
   ) {}
 
@@ -226,6 +227,20 @@ export class FriendShareServer {
       return;
     }
 
+    if (url.pathname === "/friend-frame" && req.method === "POST") {
+      const chunks: Buffer[] = [];
+      for await (const c of req) chunks.push(c as Buffer);
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
+        image?: string;
+      };
+      if (body.image) {
+        this.onFriendFrame(body.image);
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (url.pathname === "/note" && req.method === "POST") {
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
@@ -282,7 +297,9 @@ function renderViewerHtml(token: string): string {
   <div class="screen"><img id="feed" alt="Host Screen" /></div>
   <div class="side">
     <strong>3rdeye • Friend Mode</strong>
-    <span style="font-size:12px;color:#a1a1aa">Send hints or code snippets straight to the Duo HUD:</span>
+    <button id="shareBtn" style="background:#38bdf8" onclick="toggleFriendScreen()">Share My Screen to Duo HUD</button>
+    <span style="font-size:12px;color:#a1a1aa">Chat / hints (appears with your screen in the Duo HUD):</span>
+    <div id="chatLog" style="flex:1;overflow-y:auto;font-size:12px;color:#d4d4d8;display:flex;flex-direction:column;gap:6px;"></div>
     <textarea id="note" placeholder="Type a hint or solution snippet..."></textarea>
     <button onclick="sendNote()">Send to Duo HUD</button>
     <span id="status" style="font-size:12px;color:#34d399"></span>
@@ -291,9 +308,47 @@ function renderViewerHtml(token: string): string {
     const token = ${JSON.stringify(token)};
     const img = document.getElementById('feed');
     setInterval(() => { img.src = '/frame.jpg?token=' + token + '&t=' + Date.now(); }, 600);
+    let shareTimer = null;
+    let shareStream = null;
+    async function toggleFriendScreen() {
+      const btn = document.getElementById('shareBtn');
+      if (shareTimer) {
+        clearInterval(shareTimer);
+        shareTimer = null;
+        shareStream?.getTracks().forEach(t => t.stop());
+        shareStream = null;
+        btn.textContent = 'Share My Screen to Duo HUD';
+        return;
+      }
+      shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const video = document.createElement('video');
+      video.srcObject = shareStream;
+      await video.play();
+      const canvas = document.createElement('canvas');
+      btn.textContent = 'Stop Sharing My Screen';
+      shareTimer = setInterval(async () => {
+        if (!video.videoWidth) return;
+        canvas.width = Math.min(960, video.videoWidth);
+        canvas.height = Math.round((video.videoHeight / video.videoWidth) * canvas.width);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        const base64 = dataUrl.split(',')[1];
+        await fetch('/friend-frame?token=' + token, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: base64 })
+        });
+      }, 900);
+    }
     async function sendNote() {
       const el = document.getElementById('note');
-      await fetch('/note?token=' + token, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ note: el.value }) });
+      const text = el.value.trim();
+      if (!text) return;
+      await fetch('/note?token=' + token, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ note: text }) });
+      const log = document.getElementById('chatLog');
+      const item = document.createElement('div');
+      item.textContent = 'You: ' + text;
+      log.appendChild(item);
       document.getElementById('status').textContent = 'Sent to HUD!';
       el.value = '';
     }

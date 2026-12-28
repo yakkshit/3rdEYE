@@ -411,6 +411,7 @@ app.whenReady().then(() => {
   friendServer = new FriendShareServer(
     async () => (await liveEngine?.captureScreenBase64())?.base64 ?? null,
     (msg) => safeSend(hudWindow, "friend:note", msg),
+    (base64) => safeSend(hudWindow, "friend:frame", base64),
     (state) => {
       safeSend(settingsWindow, "friend:state-updated", state);
       safeSend(hudWindow, "friend:state-updated", state);

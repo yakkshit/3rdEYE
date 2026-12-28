@@ -123,6 +123,12 @@ const api = {
     ipcRenderer.on("friend:note", handler);
     return () => ipcRenderer.removeListener("friend:note", handler);
   },
+  onFriendFrame: (cb: (base64Jpeg: string) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, base64Jpeg: string) =>
+      cb(base64Jpeg);
+    ipcRenderer.on("friend:frame", handler);
+    return () => ipcRenderer.removeListener("friend:frame", handler);
+  },
 };
 
 contextBridge.exposeInMainWorld("thirdEye", api);
