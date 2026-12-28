@@ -11,6 +11,11 @@ export interface HardwareInspectResult {
   recommendation: OllamaModelRecommendation;
   ollamaInstalled: boolean;
   modelPulled: boolean;
+  availableClis: {
+    claude: boolean;
+    codex: boolean;
+    gemini: boolean;
+  };
   screenAccess: string;
   micAccess: string;
   accessibilityTrusted: boolean;

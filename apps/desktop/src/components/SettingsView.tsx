@@ -267,6 +267,69 @@ export function SettingsView({
               />
             </label>
           </div>
+          {hw && (
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10, fontSize: 11 }}>
+              <span style={{ color: hw.ollamaInstalled ? "#34d399" : "#71717a" }}>
+                Ollama: {hw.ollamaInstalled ? "detected" : "not found"}
+              </span>
+              <span style={{ color: hw.availableClis.claude ? "#34d399" : "#71717a" }}>
+                Claude CLI: {hw.availableClis.claude ? "detected" : "not found"}
+              </span>
+              <span style={{ color: hw.availableClis.codex ? "#34d399" : "#71717a" }}>
+                Codex CLI: {hw.availableClis.codex ? "detected" : "not found"}
+              </span>
+              <span style={{ color: hw.availableClis.gemini ? "#34d399" : "#71717a" }}>
+                Gemini CLI: {hw.availableClis.gemini ? "detected" : "not found"}
+              </span>
+            </div>
+          )}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
+            <label style={labelStyle}>
+              Gemini API Key
+              <input
+                type="password"
+                placeholder="AIza..."
+                value={settings.apiKeys.gemini ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, gemini: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Claude API Key
+              <input
+                type="password"
+                placeholder="sk-ant-..."
+                value={settings.apiKeys.claude ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, claude: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              OpenAI API Key
+              <input
+                type="password"
+                placeholder="sk-..."
+                value={settings.apiKeys.openai ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, openai: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+          </div>
           <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#d4d4d8" }}>
             <input
               type="checkbox"

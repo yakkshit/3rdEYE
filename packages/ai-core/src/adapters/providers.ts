@@ -21,7 +21,43 @@ export class OllamaAdapter implements ProviderAdapter {
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
-    const activeModel = input.screenshotBase64 ? this.visionModel : this.model;
+    let installed: string[] = [];
+    try {
+      const tagsRes = await fetch(`${this.baseUrl}/api/tags`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      if (tagsRes.ok) {
+        const tags = (await tagsRes.json()) as {
+          models?: Array<{ name?: string }>;
+        };
+        installed = (tags.models ?? [])
+          .map((m) => m.name ?? "")
+          .filter(Boolean);
+      }
+    } catch {
+      // ignore tag probe errors
+    }
+
+    const hasModel = (name: string) =>
+      installed.some((m) => m === name || m.startsWith(`${name.split(":")[0]}:`));
+
+    const visionInstalled = installed.find((m) =>
+      /vision|llava|moondream|vl/i.test(m)
+    );
+    const textFallback =
+      (hasModel(this.model) ? this.model : undefined) ??
+      installed.find((m) => !/embed/i.test(m)) ??
+      this.model;
+
+    const useImage = Boolean(
+      input.screenshotBase64 && (hasModel(this.visionModel) || visionInstalled)
+    );
+    const activeModel = useImage
+      ? hasModel(this.visionModel)
+        ? this.visionModel
+        : (visionInstalled ?? textFallback)
+      : textFallback;
+
     const prompt = buildPrompt(input);
 
     const res = await fetch(`${this.baseUrl}/api/chat`, {
@@ -37,7 +73,9 @@ export class OllamaAdapter implements ProviderAdapter {
           {
             role: "user",
             content: prompt,
-            ...(input.screenshotBase64 ? { images: [input.screenshotBase64] } : {}),
+            ...(useImage && input.screenshotBase64
+              ? { images: [input.screenshotBase64] }
+              : {}),
           },
         ],
       }),
