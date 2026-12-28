@@ -23,6 +23,7 @@ export class FriendShareServer {
   private state: FriendShareState = { active: false };
   private token = "";
   private port = 0;
+  private audioClients = new Set<http.ServerResponse>();
 
   constructor(
     private readonly getLatestFrame: () => Promise<string | null>,
@@ -56,12 +57,18 @@ export class FriendShareServer {
 
     if (tunnelProvider === "cloudflared") {
       this.startCloudflared();
+    } else if (tunnelProvider === "ngrok") {
+      this.startNgrok();
     }
 
     return this.state;
   }
 
   stop(): FriendShareState {
+    for (const client of this.audioClients) {
+      client.end();
+    }
+    this.audioClients.clear();
     this.tunnelProc?.kill();
     this.tunnelProc = null;
     this.server?.close();
@@ -69,6 +76,13 @@ export class FriendShareServer {
     this.state = { active: false };
     this.onStateChange(this.state);
     return this.state;
+  }
+
+  pushAudioChunk(base64Chunk: string): void {
+    const payload = `data: ${base64Chunk}\n\n`;
+    for (const client of this.audioClients) {
+      client.write(payload);
+    }
   }
 
   private startCloudflared(): void {
@@ -106,6 +120,42 @@ export class FriendShareServer {
     }
   }
 
+  private startNgrok(): void {
+    try {
+      const proc = spawn("ngrok", [
+        "http",
+        String(this.port),
+        "--log",
+        "stdout",
+      ]);
+      this.tunnelProc = proc;
+
+      const onData = (chunk: Buffer) => {
+        const text = chunk.toString();
+        const match = text.match(/url=(https:\/\/[^\s]+)/i);
+        if (match?.[1]) {
+          this.state = {
+            ...this.state,
+            publicUrl: `${match[1]}/?token=${this.token}`,
+          };
+          this.onStateChange(this.state);
+        }
+      };
+
+      proc.stdout.on("data", onData);
+      proc.stderr.on("data", onData);
+      proc.on("error", () => {
+        this.state = {
+          ...this.state,
+          error: "ngrok CLI not found — LAN URL is still active on same Wi-Fi.",
+        };
+        this.onStateChange(this.state);
+      });
+    } catch {
+      // LAN URL remains active
+    }
+  }
+
   private async handleRequest(
     req: http.IncomingMessage,
     res: http.ServerResponse
@@ -126,6 +176,17 @@ export class FriendShareServer {
       }
       res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
       res.end(Buffer.from(base64, "base64"));
+      return;
+    }
+
+    if (url.pathname === "/audio-stream") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      this.audioClients.add(res);
+      req.on("close", () => this.audioClients.delete(res));
       return;
     }
 

@@ -41,6 +41,11 @@ const api = {
     manualCommands?: string[];
     error?: string;
   }> => ipcRenderer.invoke("ollama:install"),
+  pullOllamaModel: (modelName: string): Promise<{
+    ok: boolean;
+    manualCommand?: string;
+    error?: string;
+  }> => ipcRenderer.invoke("ollama:pull", modelName),
 
   getUpdateState: (): Promise<UpdateState> => ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke("updater:check"),
@@ -86,6 +91,8 @@ const api = {
   startFriendShare: () => ipcRenderer.invoke("friend:start"),
   stopFriendShare: () => ipcRenderer.invoke("friend:stop"),
   getFriendShareState: () => ipcRenderer.invoke("friend:state"),
+  pushFriendAudioChunk: (base64Chunk: string): Promise<void> =>
+    ipcRenderer.invoke("friend:push-audio", base64Chunk),
   onFriendNote: (
     cb: (msg: { sender: string; note: string; timestamp: number }) => void
   ): (() => void) => {
