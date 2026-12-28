@@ -14,6 +14,7 @@ import {
   OpenAIAdapter,
 } from "@3rdeye/ai-core";
 import type { AppSettings } from "@3rdeye/shared";
+import { transcribeAudioChunk } from "./transcriber";
 
 const execFileAsync = promisify(execFile);
 
@@ -28,17 +29,19 @@ export interface LiveSolveEvent {
   modelUsed: string;
   trigger: "auto-screen" | "manual" | "voice";
   timestamp: number;
+  done: boolean;
 }
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
-const AUTO_POLL_MS = 3500;
-const MIN_AUTO_COOLDOWN_MS = 12000;
+const AUTO_POLL_MS = 1600;
+const MIN_AUTO_COOLDOWN_MS = 4500;
 
 export class LiveContextEngine {
   private timer: NodeJS.Timeout | null = null;
   private lastFrameHash = "";
   private lastAutoSolveAt = 0;
   private solving = false;
+  private transcribing = false;
   private transcript: TranscriptEntry[] = [];
   private latestFrameBase64 = "";
   private lastCaptureAt = 0;
@@ -47,7 +50,8 @@ export class LiveContextEngine {
     private readonly getSettings: () => AppSettings,
     private readonly onResult: (event: LiveSolveEvent) => void,
     private readonly onStatus: (msg: string) => void,
-    private readonly ensureOllama?: () => Promise<boolean>
+    private readonly ensureOllama?: () => Promise<boolean>,
+    private readonly onTranscript?: (text: string) => void
   ) {}
 
   start(): void {
@@ -68,10 +72,44 @@ export class LiveContextEngine {
     const clean = text.trim();
     if (!clean) return;
     const now = Date.now();
+    const last = this.transcript[this.transcript.length - 1];
+    if (last && last.text === clean && now - last.timestamp < 4000) return;
+
     this.transcript.push({ timestamp: now, text: clean });
     this.transcript = this.transcript.filter(
       (entry) => now - entry.timestamp <= TRANSCRIPT_WINDOW_MS
     );
+    this.onTranscript?.(clean);
+
+    const settings = this.getSettings();
+    const wordCount = clean.split(/\s+/).length;
+    if (
+      settings.liveModeEnabled &&
+      !settings.frozen &&
+      !this.solving &&
+      (settings.mode === "interview" || settings.mode === "duo") &&
+      (clean.endsWith("?") || wordCount >= 5) &&
+      now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS
+    ) {
+      this.lastAutoSolveAt = now;
+      void this.solve("voice");
+    }
+  }
+
+  async processAudioChunk(wavBase64: string): Promise<void> {
+    if (this.transcribing) return;
+    const settings = this.getSettings();
+    if (settings.frozen || !settings.liveModeEnabled) return;
+
+    this.transcribing = true;
+    try {
+      const text = await transcribeAudioChunk(wavBase64, settings);
+      if (text) {
+        this.appendTranscript(text);
+      }
+    } finally {
+      this.transcribing = false;
+    }
   }
 
   getLatestFrameBase64(): string {
@@ -165,12 +203,6 @@ export class LiveContextEngine {
     }, 32000);
 
     try {
-      this.onStatus(
-        trigger === "manual"
-          ? "Capturing screen & solving..."
-          : "Screen change detected — analyzing context..."
-      );
-
       if (
         this.ensureOllama &&
         (settings.provider === "auto" || settings.provider === "ollama")
@@ -202,13 +234,28 @@ export class LiveContextEngine {
       }
 
       const router = this.buildRouter(settings);
-      const res = await router.generateWithFallback(settings.provider, {
-        screenshotBase64,
-        transcriptWindow: this.getTranscriptWindow(),
-        systemPrompt:
-          "You are 3rdeye, a concise real-time technical interview assistant in a transparent HUD. Give direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
-        prompt: promptParts.join("\n\n"),
-      });
+      const res = await router.generateStreamWithFallback(
+        settings.provider,
+        {
+          screenshotBase64,
+          transcriptWindow: this.getTranscriptWindow(),
+          systemPrompt:
+            "You are 3rdeye, a concise real-time technical interview copilot in a transparent HUD. Respond immediately with direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
+          prompt: promptParts.join("\n\n"),
+        },
+        (chunk) => {
+          if (chunk.text.trim()) {
+            this.onResult({
+              text: chunk.text,
+              providerUsed: chunk.providerUsed,
+              modelUsed: chunk.modelUsed,
+              trigger,
+              timestamp: Date.now(),
+              done: chunk.done,
+            });
+          }
+        }
+      );
 
       if (!res.text.trim()) {
         throw new Error(`${res.providerUsed} returned an empty response.`);
@@ -220,6 +267,7 @@ export class LiveContextEngine {
         modelUsed: res.modelUsed,
         trigger,
         timestamp: Date.now(),
+        done: true,
       });
     } catch (err) {
       this.onStatus(
@@ -276,10 +324,55 @@ async function captureViaMacScreencapture(): Promise<Electron.NativeImage | null
   }
 }
 
+let compiledOcrBinPromise: Promise<string | null> | null = null;
+
+async function ensureCompiledOcrBinary(): Promise<string | null> {
+  if (compiledOcrBinPromise) return compiledOcrBinPromise;
+  compiledOcrBinPromise = (async () => {
+    const binPath = path.join(os.tmpdir(), "3rdeye-ocr-bin");
+    if (fs.existsSync(binPath)) return binPath;
+    const srcPath = path.join(os.tmpdir(), "3rdeye-ocr.swift");
+    const swiftSource = `
+import Foundation
+import Vision
+import AppKit
+let url = URL(fileURLWithPath: CommandLine.arguments[1])
+if let img = NSImage(contentsOf: url), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+  let req = VNRecognizeTextRequest()
+  req.recognitionLevel = .fast
+  let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+  try? handler.perform([req])
+  let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+  print(lines.joined(separator: "\\n"))
+}
+`;
+    try {
+      fs.writeFileSync(srcPath, swiftSource);
+      await execFileAsync("/usr/bin/swiftc", ["-O", srcPath, "-o", binPath], {
+        timeout: 15000,
+      });
+      return binPath;
+    } catch {
+      return null;
+    } finally {
+      fs.unlink(srcPath, () => {});
+    }
+  })();
+  return compiledOcrBinPromise;
+}
+
 async function extractTextOnMac(base64Jpeg: string): Promise<string> {
   const tmpFile = path.join(os.tmpdir(), `3rdeye-ocr-${Date.now()}.jpg`);
   try {
     fs.writeFileSync(tmpFile, Buffer.from(base64Jpeg, "base64"));
+    const binPath = await ensureCompiledOcrBinary();
+    if (binPath) {
+      const { stdout } = await execFileAsync(binPath, [tmpFile], {
+        timeout: 1500,
+        maxBuffer: 512 * 1024,
+      });
+      return stdout;
+    }
     const swiftScript = `
 import Foundation
 import Vision

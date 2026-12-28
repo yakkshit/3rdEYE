@@ -1,0 +1,168 @@
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import type { AppSettings } from "@3rdeye/shared";
+
+const execFileAsync = promisify(execFile);
+
+const NOISE_ONLY_RE =
+  /^\s*(\[?(blank_audio|silence|music|applause|laughter|inaudible|noise)\]?|\.+)\s*$/i;
+
+const EXTRA_PATH = [
+  process.env.PATH ?? "",
+  "/opt/homebrew/bin",
+  "/usr/local/bin",
+  path.join(os.homedir(), ".local", "bin"),
+].join(":");
+
+/**
+ * Transcribes a 16kHz mono WAV audio chunk using local Whisper (if installed)
+ * or falls back to OpenAI Whisper / Gemini multimodal audio transcription.
+ */
+export async function transcribeAudioChunk(
+  wavBase64: string,
+  settings: AppSettings
+): Promise<string> {
+  if (!wavBase64) return "";
+
+  // 1. Local Whisper CLI (whisper-cli / whisper-cpp / mlx_whisper / whisper)
+  const localText = await tryLocalWhisper(wavBase64);
+  if (localText) return cleanTranscript(localText);
+
+  // 2. OpenAI Whisper API
+  if (settings.apiKeys.openai?.trim()) {
+    const text = await tryOpenAiWhisper(wavBase64, settings.apiKeys.openai.trim());
+    if (text) return cleanTranscript(text);
+  }
+
+  // 3. Gemini native audio understanding
+  if (settings.apiKeys.gemini?.trim()) {
+    const text = await tryGeminiAudio(wavBase64, settings.apiKeys.gemini.trim());
+    if (text) return cleanTranscript(text);
+  }
+
+  return "";
+}
+
+function cleanTranscript(raw: string): string {
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!trimmed || NOISE_ONLY_RE.test(trimmed)) return "";
+  return trimmed;
+}
+
+async function tryLocalWhisper(wavBase64: string): Promise<string> {
+  const tmpWav = path.join(os.tmpdir(), `3rdeye-aud-${Date.now()}.wav`);
+  try {
+    fs.writeFileSync(tmpWav, Buffer.from(wavBase64, "base64"));
+
+    // Try whisper-cli (whisper.cpp) first — fastest on Apple Silicon / CPU
+    const modelPaths = [
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
+    ];
+    const existingModel = modelPaths.find((p) => fs.existsSync(p));
+    if (existingModel) {
+      try {
+        const { stdout } = await execFileAsync(
+          "whisper-cli",
+          ["-m", existingModel, "-f", tmpWav, "-nt", "-np"],
+          {
+            timeout: 4500,
+            env: { ...process.env, PATH: EXTRA_PATH },
+          }
+        );
+        if (stdout.trim()) return stdout;
+      } catch {
+        // try next whisper binary
+      }
+    }
+
+    // Try mlx_whisper (Apple Silicon) or openai-whisper CLI
+    for (const bin of ["mlx_whisper", "whisper"]) {
+      try {
+        const { stdout } = await execFileAsync(
+          bin,
+          [tmpWav, "--model", "tiny.en", "--output_format", "txt"],
+          {
+            timeout: 5500,
+            env: { ...process.env, PATH: EXTRA_PATH },
+          }
+        );
+        const txtFile = tmpWav.replace(/\.wav$/, ".txt");
+        if (fs.existsSync(txtFile)) {
+          const text = fs.readFileSync(txtFile, "utf-8");
+          fs.unlink(txtFile, () => {});
+          if (text.trim()) return text;
+        }
+        if (stdout.trim()) return stdout;
+      } catch {
+        // binary not installed or failed
+      }
+    }
+
+    return "";
+  } finally {
+    fs.unlink(tmpWav, () => {});
+  }
+}
+
+async function tryOpenAiWhisper(wavBase64: string, apiKey: string): Promise<string> {
+  try {
+    const buf = Buffer.from(wavBase64, "base64");
+    const form = new FormData();
+    form.append("file", new Blob([buf], { type: "audio/wav" }), "audio.wav");
+    form.append("model", "whisper-1");
+    form.append("language", "en");
+
+    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return "";
+    const data = (await res.json()) as { text?: string };
+    return data.text ?? "";
+  } catch {
+    return "";
+  }
+}
+
+async function tryGeminiAudio(wavBase64: string, apiKey: string): Promise<string> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(6000),
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: "Transcribe only the clearly spoken English words in this short audio clip. If there is only silence or background noise, return an empty string.",
+                },
+                { inline_data: { mime_type: "audio/wav", data: wavBase64 } },
+              ],
+            },
+          ],
+        }),
+      }
+    );
+    if (!res.ok) return "";
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    return (
+      data.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? "")
+        .join("") ?? ""
+    );
+  } catch {
+    return "";
+  }
+}

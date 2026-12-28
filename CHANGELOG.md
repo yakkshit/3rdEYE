@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-28
+
+### Added & Improved
+- **Real-Time Token Streaming (Gemini Live Speed)**: Added `generateStream` across `OllamaAdapter`, `GeminiAdapter`, `ClaudeAdapter`, `OpenAIAdapter`, and `AutoModeRouter` so answers stream word-by-word directly into the HUD without a blocking "Processing..." screen.
+- **Whisper + VAD Audio Pipeline**: Added 16kHz mono WAV Voice Activity Detection in `useVoiceContext` and `transcriber.ts` supporting local Whisper (`whisper-cli`, `mlx_whisper`, `whisper`), OpenAI `whisper-1`, and Gemini native audio transcription, with automatic voice-triggered solving.
+- **Faster Screen & OCR Pipeline**: Lowered screen-diff polling to 1.6s (4.5s cooldown) and compiled a cached native macOS Swift Vision OCR binary for ~80ms local text extraction.
+
 ## [0.2.8] - 2026-12-28
 
 ### Added & Fixed
