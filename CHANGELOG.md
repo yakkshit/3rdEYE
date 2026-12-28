@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-12-28
+
+### Fixed & Improved
+- **Eliminated Duplicate Auto-Screen Responses**: Removed pixel-hash `auto-screen` polling triggers that regenerated the same answer repeatedly when nothing changed. Screen capture now solves on `Ctrl+Alt+Enter` / `⌘⌥↵` or when **new** spoken audio context arrives (with transcript deduplication).
+- **Horizontal Scrolling Inside HUD (`⌘⌥←→` / `Ctrl+Alt+←→`)**: Added `scrollLeft` and `scrollRight` global shortcuts so wide code blocks (`<pre>`) and content inside the click-through HUD can be scrolled left and right smoothly.
+- **Live Ollama Running & Model Detection**: `hardware:inspect` now probes `127.0.0.1:11434/api/tags` directly, auto-starts Ollama if installed, and clearly displays `"Ollama is running • Ready (...)"` with installed models in Settings.
+
 ## [0.2.11] - 2026-12-28
 
 ### Added & Fixed

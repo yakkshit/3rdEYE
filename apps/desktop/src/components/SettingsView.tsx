@@ -186,8 +186,11 @@ export function SettingsView({
                 {hw.ollamaInstalled ? (
                   <>
                     <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6 }}>
-                      <CheckCircle2 size={15} /> Ollama is installed
-                      {hw.modelPulled ? ` • ${hw.recommendation.textModel} ready` : ""}
+                      <CheckCircle2 size={15} />{" "}
+                      {hw.ollamaRunning ? "Ollama is running" : "Ollama is installed"}
+                      {hw.modelPulled
+                        ? ` • Ready (${hw.installedModels.slice(0, 2).join(", ")})`
+                        : ""}
                     </span>
                     {!hw.modelPulled && (
                       <button

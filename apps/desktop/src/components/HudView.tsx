@@ -38,6 +38,14 @@ export function HudView({ settings }: { settings: AppSettings }) {
     const unsubScroll = window.thirdEye.onHudScroll((deltaY) => {
       scrollRef.current?.scrollBy({ top: deltaY, behavior: "smooth" });
     });
+    const unsubScrollX = window.thirdEye.onHudScrollX((deltaX) => {
+      const container = scrollRef.current;
+      if (!container) return;
+      container.scrollBy({ left: deltaX, behavior: "smooth" });
+      container.querySelectorAll("pre").forEach((pre) => {
+        pre.scrollBy({ left: deltaX, behavior: "smooth" });
+      });
+    });
     const unsubSolve = window.thirdEye.onSolveNow(() => {
       setStatusNote("Live context synced.");
     });
@@ -63,6 +71,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
     });
     return () => {
       unsubScroll();
+      unsubScrollX();
       unsubSolve();
       unsubResult();
       unsubStatus();

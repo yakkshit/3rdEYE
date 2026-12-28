@@ -217,6 +217,14 @@ function registerShortcuts(): void {
     safeSend(hudWindow, "hud:scroll", 140);
   });
 
+  globalShortcut.register(s.scrollLeft, () => {
+    safeSend(hudWindow, "hud:scroll-x", -160);
+  });
+
+  globalShortcut.register(s.scrollRight, () => {
+    safeSend(hudWindow, "hud:scroll-x", 160);
+  });
+
   globalShortcut.register(s.moveUp, () => moveHud(0, -40));
   globalShortcut.register(s.moveDown, () => moveHud(0, 40));
   globalShortcut.register(s.moveLeft, () => moveHud(-40, 0));
@@ -437,32 +445,42 @@ function registerIpcHandlers(): void {
         ? systemPreferences.isTrustedAccessibilityClient(false)
         : true;
 
-    let modelPulled = false;
-    if (ollamaInstalled) {
-      await ensureOllamaRunning();
+    let ollamaRunning = false;
+    let installedModels: string[] = [];
+    const probeOllama = async (): Promise<void> => {
       try {
         const res = await fetch("http://127.0.0.1:11434/api/tags", {
-          signal: AbortSignal.timeout(1500),
+          signal: AbortSignal.timeout(1200),
         });
         if (res.ok) {
+          ollamaRunning = true;
           const data = (await res.json()) as {
             models?: Array<{ name?: string }>;
           };
-          modelPulled = Boolean(
-            data.models?.some((m) =>
-              m.name?.startsWith(recommendation.textModel.split(":")[0] ?? "")
-            )
-          );
+          installedModels = (data.models ?? [])
+            .map((m) => m.name ?? "")
+            .filter(Boolean);
         }
       } catch {
-        modelPulled = false;
+        ollamaRunning = false;
       }
+    };
+
+    await probeOllama();
+    const effectiveOllamaInstalled = ollamaInstalled || ollamaRunning;
+    if (effectiveOllamaInstalled && !ollamaRunning) {
+      await ensureOllamaRunning();
+      await probeOllama();
     }
+
+    const modelPulled = installedModels.length > 0;
 
     return {
       spec,
       recommendation,
-      ollamaInstalled,
+      ollamaInstalled: effectiveOllamaInstalled,
+      ollamaRunning,
+      installedModels,
       modelPulled,
       availableClis: {
         claude: claudeCli,

@@ -10,6 +10,8 @@ export interface HardwareInspectResult {
   spec: HardwareSpec;
   recommendation: OllamaModelRecommendation;
   ollamaInstalled: boolean;
+  ollamaRunning: boolean;
+  installedModels: string[];
   modelPulled: boolean;
   availableClis: {
     claude: boolean;
@@ -35,6 +37,11 @@ const api = {
     const handler = (_e: Electron.IpcRendererEvent, deltaY: number) => cb(deltaY);
     ipcRenderer.on("hud:scroll", handler);
     return () => ipcRenderer.removeListener("hud:scroll", handler);
+  },
+  onHudScrollX: (cb: (deltaX: number) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, deltaX: number) => cb(deltaX);
+    ipcRenderer.on("hud:scroll-x", handler);
+    return () => ipcRenderer.removeListener("hud:scroll-x", handler);
   },
   onSolveNow: (cb: () => void): (() => void) => {
     const handler = () => cb();
