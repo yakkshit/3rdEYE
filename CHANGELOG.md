@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-28
+
+### Fixed
+- Tracked `apps/desktop/build/` (`icon.png`, `icon.svg`, `license.txt`) in git so Windows NSIS `.exe` and macOS `.dmg` installers include the app icon and T&C/Privacy license wizard.
+
 ## [0.1.3] - 2026-12-28
 
 ### Fixed
