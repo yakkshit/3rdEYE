@@ -73,7 +73,7 @@ export function SettingsView({
   return (
     <div
       style={{
-        minHeight: "100vh",
+        height: "100vh",
         background: "#09090b",
         color: "#f4f4f5",
         padding: 28,
@@ -246,8 +246,8 @@ export function SettingsView({
             HUD Transparency ({Math.round(settings.hudOpacity * 100)}% opacity)
             <input
               type="range"
-              min={0.2}
-              max={0.95}
+              min={0.1}
+              max={0.9}
               step={0.05}
               value={settings.hudOpacity}
               onChange={(e) =>
