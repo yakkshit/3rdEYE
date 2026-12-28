@@ -6,16 +6,16 @@ import type { ShortcutMap } from "./types.js";
  */
 export const DEFAULT_SHORTCUTS: ShortcutMap = {
   toggleHud: "CommandOrControl+Alt+H",
-  scrollUp: "Control+Alt+Up",
-  scrollDown: "Control+Alt+Down",
-  moveUp: "Control+Alt+Shift+Up",
-  moveDown: "Control+Alt+Shift+Down",
-  moveLeft: "Control+Alt+Shift+Left",
-  moveRight: "Control+Alt+Shift+Right",
-  captureAndSolve: "Control+Alt+Return",
-  toggleLiveMode: "Control+Alt+L",
-  toggleFreeze: "Control+Alt+F",
-  cycleMode: "Control+Alt+M",
+  scrollUp: "CommandOrControl+Alt+Up",
+  scrollDown: "CommandOrControl+Alt+Down",
+  moveUp: "CommandOrControl+Alt+Shift+Up",
+  moveDown: "CommandOrControl+Alt+Shift+Down",
+  moveLeft: "CommandOrControl+Alt+Shift+Left",
+  moveRight: "CommandOrControl+Alt+Shift+Right",
+  captureAndSolve: "CommandOrControl+Alt+Return",
+  toggleLiveMode: "CommandOrControl+Alt+L",
+  toggleFreeze: "CommandOrControl+Alt+F",
+  cycleMode: "CommandOrControl+Alt+M",
 };
 
 export interface ShortcutLegendItem {
@@ -35,37 +35,37 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
   {
     key: "scrollUp",
     label: "Scroll",
-    displayMac: "⌃⌥↑↓",
+    displayMac: "⌘⌥↑↓",
     displayWin: "Ctrl+Alt+↑↓",
   },
   {
     key: "moveUp",
     label: "Move",
-    displayMac: "⌃⌥⇧Arrows",
+    displayMac: "⌘⌥⇧Arrows",
     displayWin: "Ctrl+Alt+Shift+Arrows",
   },
   {
     key: "captureAndSolve",
     label: "Solve",
-    displayMac: "⌃⌥↵",
+    displayMac: "⌘⌥↵",
     displayWin: "Ctrl+Alt+Enter",
   },
   {
     key: "toggleLiveMode",
     label: "Live",
-    displayMac: "⌃⌥L",
+    displayMac: "⌘⌥L",
     displayWin: "Ctrl+Alt+L",
   },
   {
     key: "toggleFreeze",
     label: "Freeze",
-    displayMac: "⌃⌥F",
+    displayMac: "⌘⌥F",
     displayWin: "Ctrl+Alt+F",
   },
   {
     key: "cycleMode",
     label: "Mode",
-    displayMac: "⌃⌥M",
+    displayMac: "⌘⌥M",
     displayWin: "Ctrl+Alt+M",
   },
 ];

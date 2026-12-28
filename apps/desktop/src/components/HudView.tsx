@@ -65,7 +65,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
         borderRadius: 16,
         background: `rgba(9, 9, 11, ${settings.hudOpacity})`,
         border: "1px solid rgba(255, 255, 255, 0.14)",
-        backdropFilter: "blur(18px)",
+        backdropFilter: "blur(5px)",
         color: "#f4f4f5",
         overflow: "hidden",
         userSelect: "none",

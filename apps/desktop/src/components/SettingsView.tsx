@@ -229,7 +229,20 @@ export function SettingsView({
                 void onSave({ ...settings, frozen: e.target.checked })
               }
             />
-            Freeze Background Capture (pauses screen-diff &amp; mic to save battery/API; Ctrl+Alt+F)
+            Freeze Background Capture (pauses screen-diff &amp; mic to save battery/API; Cmd/Ctrl+Alt+F)
+          </label>
+          <label style={{ ...labelStyle, marginTop: 12 }}>
+            HUD Transparency ({Math.round(settings.hudOpacity * 100)}% opacity)
+            <input
+              type="range"
+              min={0.2}
+              max={0.95}
+              step={0.05}
+              value={settings.hudOpacity}
+              onChange={(e) =>
+                void onSave({ ...settings, hudOpacity: Number(e.target.value) })
+              }
+            />
           </label>
           <div
             style={{
