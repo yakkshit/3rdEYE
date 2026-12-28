@@ -384,7 +384,7 @@ export class LiveContextEngine {
   private buildRouter(settings: AppSettings): AutoModeRouter {
     const router = new AutoModeRouter();
     router.register(
-      new OllamaAdapter("http://127.0.0.1:11434", settings.model, "moondream:latest")
+      new OllamaAdapter("http://127.0.0.1:11434", settings.model, "gemma3:4b")
     );
     router.register(
       new GeminiAdapter([
