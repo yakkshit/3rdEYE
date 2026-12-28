@@ -288,6 +288,19 @@ function registerShortcuts(): void {
     saveSettings({ ...settings, mode: nextMode });
   });
 
+  globalShortcut.register(s.cycleProvider, () => {
+    const providers: AppSettings["provider"][] = [
+      "auto",
+      "ollama",
+      "gemini",
+      "claude",
+      "openai",
+    ];
+    const idx = providers.indexOf(settings.provider);
+    const nextProvider = providers[(idx + 1) % providers.length] ?? "auto";
+    saveSettings({ ...settings, provider: nextProvider });
+  });
+
   globalShortcut.register(s.restartApp, () => {
     app.relaunch();
     app.exit(0);

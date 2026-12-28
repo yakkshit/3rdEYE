@@ -27,6 +27,7 @@ export interface ShortcutMap {
   opacityUp: string;
   opacityDown: string;
   cycleMode: string;
+  cycleProvider: string;
   restartApp: string;
 }
 

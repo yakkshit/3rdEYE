@@ -250,7 +250,9 @@ export class LiveContextEngine {
       const needsOcrNow =
         Boolean(screenshotBase64) &&
         process.platform === "darwin" &&
-        (settings.provider === "ollama" || !hasCloudKey);
+        (settings.provider === "ollama" ||
+          settings.provider === "auto" ||
+          !hasCloudKey);
 
       let screenOcr =
         needsOcrNow && screenshotBase64
