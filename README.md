@@ -17,6 +17,14 @@ bun run dev:web       # Start Next.js web app
 bun run dev:desktop   # Start Electron HUD app
 ```
 
+## Installing Unsigned Open-Source macOS Builds
+
+If macOS Gatekeeper blocks the downloaded `.dmg` app before notarization, clear the browser quarantine attribute once after dragging `3rdeye` to `Applications`:
+
+```bash
+xattr -cr /Applications/3rdeye.app
+```
+
 ## Branching & Contribution
 
 - `main` — Protected production release branch (PRs + passing CI required).

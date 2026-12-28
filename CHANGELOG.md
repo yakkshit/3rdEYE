@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-28
+
+### Fixed
+- Fixed transparent rounded corners on `apps/desktop/build/icon.png` (removed white corner artifacts in `.dmg` and macOS Dock/Applications).
+- Added `afterPack` ad-hoc `codesign` hook for macOS Apple Silicon so downloaded `.dmg` builds are properly signed.
+
 ## [0.1.4] - 2026-12-28
 
 ### Fixed
