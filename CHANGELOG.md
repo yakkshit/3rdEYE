@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.29] - 2026-12-28
+
+### Improved
+- **Gemini-Live Speed for Local M1 8GB Ollama**:
+  - Added background `warmUp()` on startup so the local model stays pre-loaded in unified RAM (`keep_alive: "10m"`).
+  - Tuned `OllamaAdapter` (`num_ctx: 4096`, `num_predict: 450`, `temperature: 0.15`) and compacted `LiveContextEngine` prompts (`1600`-char OCR cap, `2`-turn prior summary, `450`-char transcript) so first-token streaming starts in ~400–900ms instead of stalling on large prefills.
+  - Expanded `GeminiAdapter` fallback candidates (`gemini-2.0-flash-lite`, `gemini-1.5-flash-latest`).
+
 ## [0.2.28] - 2026-12-28
 
 ### Fixed

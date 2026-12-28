@@ -38,6 +38,30 @@ export class OllamaAdapter implements ProviderAdapter {
     return models.length > 0;
   }
 
+  async warmUp(): Promise<void> {
+    try {
+      const installed = await this.getInstalledModels();
+      if (installed.length === 0) return;
+      const model =
+        installed.find((m) => m === this.model) ??
+        installed.find((m) => m.startsWith(`${this.model.split(":")[0]}:`)) ??
+        installed.find((m) => !/embed/i.test(m));
+      if (!model) return;
+      await fetch(`${this.baseUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          model,
+          prompt: "",
+          keep_alive: "10m",
+        }),
+      });
+    } catch {
+      // ignore background warmup errors
+    }
+  }
+
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
     return this.generateStream(input);
   }
@@ -88,8 +112,9 @@ export class OllamaAdapter implements ProviderAdapter {
           stream: shouldStream,
           keep_alive: "10m",
           options: {
-            num_predict: 700,
-            temperature: 0.2,
+            num_ctx: 4096,
+            num_predict: 450,
+            temperature: 0.15,
           },
           messages: [
             ...(input.systemPrompt
@@ -198,6 +223,8 @@ export class GeminiAdapter implements ProviderAdapter {
       this.model,
       "gemini-2.5-flash-lite",
       "gemini-2.0-flash",
+      "gemini-2.0-flash-lite",
+      "gemini-1.5-flash-latest",
       "gemini-1.5-flash",
     ].filter((v, i, a) => a.indexOf(v) === i);
     let lastErr = "Gemini request failed";
