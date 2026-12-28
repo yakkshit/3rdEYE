@@ -22,6 +22,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   opacityUp: "CommandOrControl+Alt+]",
   opacityDown: "CommandOrControl+Alt+[",
   cycleMode: "CommandOrControl+Alt+/",
+  restartApp: "CommandOrControl+Alt+R",
 };
 
 export interface ShortcutLegendItem {
@@ -91,5 +92,11 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
     label: "Mode",
     displayMac: "⌘⌥/",
     displayWin: "Ctrl+Alt+/",
+  },
+  {
+    key: "restartApp",
+    label: "Restart",
+    displayMac: "⌘⌥R",
+    displayWin: "Ctrl+Alt+R",
   },
 ];

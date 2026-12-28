@@ -287,6 +287,11 @@ function registerShortcuts(): void {
     const nextMode = order[(idx + 1) % order.length] ?? "interview";
     saveSettings({ ...settings, mode: nextMode });
   });
+
+  globalShortcut.register(s.restartApp, () => {
+    app.relaunch();
+    app.exit(0);
+  });
 }
 
 function createTray(): void {
@@ -343,6 +348,13 @@ function createTray(): void {
         },
       },
       { type: "separator" },
+      {
+        label: "Restart 3rdeye",
+        click: () => {
+          app.relaunch();
+          app.exit(0);
+        },
+      },
       { label: "Quit 3rdeye", click: () => app.quit() },
     ])
   );
