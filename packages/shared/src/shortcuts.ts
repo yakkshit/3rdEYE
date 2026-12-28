@@ -15,6 +15,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   moveLeft: "CommandOrControl+Alt+Shift+Left",
   moveRight: "CommandOrControl+Alt+Shift+Right",
   captureAndSolve: "CommandOrControl+Alt+Return",
+  askAudio: "CommandOrControl+Alt+A",
   toggleLiveMode: "CommandOrControl+Alt+L",
   toggleFreeze: "CommandOrControl+Alt+F",
   opacityUp: "CommandOrControl+Alt+]",
@@ -55,8 +56,14 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
     displayWin: "Ctrl+Alt+Enter",
   },
   {
+    key: "askAudio",
+    label: "Audio",
+    displayMac: "⌘⌥A",
+    displayWin: "Ctrl+Alt+A",
+  },
+  {
     key: "toggleLiveMode",
-    label: "Live",
+    label: "Auto",
     displayMac: "⌘⌥L",
     displayWin: "Ctrl+Alt+L",
   },

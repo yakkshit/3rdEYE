@@ -200,6 +200,10 @@ export class LiveContextEngine {
     }, 32000);
 
     try {
+      this.onStatus(
+        trigger === "voice" ? "Processing audio..." : "Processing..."
+      );
+
       const hasCloudKey = Boolean(
         settings.apiKeys.gemini?.trim() ||
           settings.apiKeys.claude?.trim() ||
@@ -229,36 +233,66 @@ export class LiveContextEngine {
         ? await extractTextOnMac(screenshotBase64)
         : "";
 
+      const transcriptWindow = this.getTranscriptWindow();
       const promptParts = [
-        "Analyze the current screen and audio context. If there is a coding problem, interview question, or error, give the direct optimal solution with clean code and time/space complexity.",
+        trigger === "voice" && transcriptWindow
+          ? "Answer the latest spoken question or audio prompt concisely using the audio context and current screen. Give clean code and time/space complexity if technical."
+          : "Analyze the current screen and audio context. If there is a coding problem, interview question, or error, give the direct optimal solution with clean code and time/space complexity.",
       ];
       if (screenOcr.trim()) {
         promptParts.push(`Extracted Screen Text:\n${screenOcr.trim().slice(0, 3500)}`);
       }
 
       const router = this.buildRouter(settings);
-      const res = await router.generateStreamWithFallback(
-        settings.provider,
-        {
-          screenshotBase64,
-          transcriptWindow: this.getTranscriptWindow(),
-          systemPrompt:
-            "You are 3rdeye, a concise real-time technical interview copilot in a transparent HUD. Respond immediately with direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
-          prompt: promptParts.join("\n\n"),
-        },
-        (chunk) => {
-          if (chunk.text.trim()) {
-            this.onResult({
-              text: chunk.text,
-              providerUsed: chunk.providerUsed,
-              modelUsed: chunk.modelUsed,
-              trigger,
-              timestamp: Date.now(),
-              done: chunk.done,
-            });
-          }
+      const inputPayload = {
+        screenshotBase64,
+        transcriptWindow,
+        systemPrompt:
+          "You are 3rdeye, a concise real-time technical interview copilot in a transparent HUD. Respond immediately with direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
+        prompt: promptParts.join("\n\n"),
+      };
+      const emitChunk = (chunk: {
+        text: string;
+        done: boolean;
+        providerUsed: string;
+        modelUsed: string;
+      }) => {
+        if (chunk.text.trim()) {
+          this.onResult({
+            text: chunk.text,
+            providerUsed: chunk.providerUsed,
+            modelUsed: chunk.modelUsed,
+            trigger,
+            timestamp: Date.now(),
+            done: chunk.done,
+          });
         }
-      );
+      };
+
+      let res;
+      try {
+        res = await router.generateStreamWithFallback(
+          settings.provider,
+          inputPayload,
+          emitChunk
+        );
+      } catch (primaryErr) {
+        // If cloud/auto failed and Ollama is available locally, ensure Ollama is up and retry locally
+        if (settings.provider === "auto" && this.ensureOllama) {
+          const ok = await this.ensureOllama();
+          if (ok) {
+            res = await router.generateStreamWithFallback(
+              "ollama",
+              inputPayload,
+              emitChunk
+            );
+          } else {
+            throw primaryErr;
+          }
+        } else {
+          throw primaryErr;
+        }
+      }
 
       if (!res.text.trim()) {
         throw new Error(`${res.providerUsed} returned an empty response.`);

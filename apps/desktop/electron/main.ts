@@ -235,8 +235,18 @@ function registerShortcuts(): void {
     void liveEngine?.solve("manual");
   });
 
+  globalShortcut.register(s.askAudio, () => {
+    safeSend(hudWindow, "hud:ask-audio");
+    void liveEngine?.solve("voice");
+  });
+
   globalShortcut.register(s.toggleLiveMode, () => {
-    saveSettings({ ...settings, liveModeEnabled: !settings.liveModeEnabled });
+    const nextLive = !settings.liveModeEnabled;
+    saveSettings({
+      ...settings,
+      liveModeEnabled: nextLive,
+      frozen: nextLive ? false : settings.frozen,
+    });
   });
 
   globalShortcut.register(s.toggleFreeze, () => {
@@ -295,6 +305,13 @@ function createTray(): void {
             click: () => saveSettings({ ...settings, mode: "general" }),
           },
         ],
+      },
+      {
+        label: "Process Audio Prompt",
+        click: () => {
+          safeSend(hudWindow, "hud:ask-audio");
+          void liveEngine?.solve("voice");
+        },
       },
       {
         label: "Settings & Onboarding",
@@ -609,6 +626,7 @@ function registerIpcHandlers(): void {
     liveEngine?.processAudioChunk(wavBase64)
   );
   ipcMain.handle("live:solve-now", () => liveEngine?.solve("manual"));
+  ipcMain.handle("live:ask-audio", () => liveEngine?.solve("voice"));
 
   ipcMain.handle("friend:start", () =>
     friendServer?.start(settings.tunnelProvider)

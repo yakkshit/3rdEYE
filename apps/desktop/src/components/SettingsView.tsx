@@ -333,6 +333,20 @@ export function SettingsView({
               />
             </label>
           </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+            <button
+              style={primaryBtnStyle}
+              onClick={() => void window.thirdEye?.askAudio()}
+            >
+              Process Audio Prompt (⌘⌥A / Ctrl+Alt+A)
+            </button>
+            <button
+              style={secondaryBtnStyle}
+              onClick={() => void window.thirdEye?.solveNow()}
+            >
+              Capture Screen &amp; Solve (⌘⌥↵)
+            </button>
+          </div>
           <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#d4d4d8" }}>
             <input
               type="checkbox"

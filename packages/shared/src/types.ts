@@ -20,6 +20,7 @@ export interface ShortcutMap {
   moveLeft: string;
   moveRight: string;
   captureAndSolve: string;
+  askAudio: string;
   toggleLiveMode: string;
   toggleFreeze: string;
   opacityUp: string;
