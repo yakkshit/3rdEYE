@@ -91,6 +91,26 @@ const api = {
   startFriendShare: () => ipcRenderer.invoke("friend:start"),
   stopFriendShare: () => ipcRenderer.invoke("friend:stop"),
   getFriendShareState: () => ipcRenderer.invoke("friend:state"),
+  onFriendStateUpdated: (
+    cb: (state: {
+      active: boolean;
+      lanUrl?: string;
+      publicUrl?: string;
+      error?: string;
+    }) => void
+  ): (() => void) => {
+    const handler = (
+      _e: Electron.IpcRendererEvent,
+      state: {
+        active: boolean;
+        lanUrl?: string;
+        publicUrl?: string;
+        error?: string;
+      }
+    ) => cb(state);
+    ipcRenderer.on("friend:state-updated", handler);
+    return () => ipcRenderer.removeListener("friend:state-updated", handler);
+  },
   pushFriendAudioChunk: (base64Chunk: string): Promise<void> =>
     ipcRenderer.invoke("friend:push-audio", base64Chunk),
   onFriendNote: (

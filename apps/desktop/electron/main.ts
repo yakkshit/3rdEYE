@@ -27,6 +27,17 @@ import { LiveContextEngine } from "./liveEngine";
 
 const execAsync = promisify(exec);
 
+// macOS GUI apps launched from Finder/Applications don't inherit Homebrew/local PATH
+if (process.platform === "darwin") {
+  const extraPaths = [
+    "/opt/homebrew/bin",
+    "/opt/homebrew/sbin",
+    "/usr/local/bin",
+  ];
+  const current = process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin";
+  process.env.PATH = [...extraPaths, current].join(":");
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   onboardingComplete: false,
   acceptedTerms: false,

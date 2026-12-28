@@ -48,7 +48,12 @@ export function SettingsView({
     void window.thirdEye.inspectHardware().then(setHw);
     void window.thirdEye.getUpdateState().then(setUpdateState);
     void window.thirdEye.getFriendShareState().then(setFriendState);
-    return window.thirdEye.onUpdateState(setUpdateState);
+    const unsubUpdate = window.thirdEye.onUpdateState(setUpdateState);
+    const unsubFriend = window.thirdEye.onFriendStateUpdated(setFriendState);
+    return () => {
+      unsubUpdate();
+      unsubFriend();
+    };
   }, []);
 
   const handleInstallOllama = async () => {
@@ -301,15 +306,33 @@ export function SettingsView({
               )}
             </div>
             {friendState.lanUrl && (
-              <div style={{ fontSize: 12, color: "#d4d4d8" }}>
+              <div style={{ fontSize: 12, color: "#d4d4d8", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <strong>Same Wi-Fi (LAN):</strong> <code>{friendState.lanUrl}</code>
+                <button
+                  style={secondaryBtnStyle}
+                  onClick={() => void navigator.clipboard.writeText(friendState.lanUrl!)}
+                >
+                  Copy
+                </button>
               </div>
             )}
-            {friendState.publicUrl && (
-              <div style={{ fontSize: 12, color: "#34d399" }}>
-                <strong>Public URL (cloudflared):</strong>{" "}
+            {friendState.publicUrl ? (
+              <div style={{ fontSize: 12, color: "#34d399", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <strong>Free Public URL:</strong>{" "}
                 <code>{friendState.publicUrl}</code>
+                <button
+                  style={secondaryBtnStyle}
+                  onClick={() => void navigator.clipboard.writeText(friendState.publicUrl!)}
+                >
+                  Copy
+                </button>
               </div>
+            ) : (
+              friendState.active && (
+                <div style={{ fontSize: 12, color: "#a1a1aa" }}>
+                  Generating free public URL (cloudflared / localhost.run)...
+                </div>
+              )
             )}
             {friendState.error && (
               <div style={{ fontSize: 12, color: "#fbbf24" }}>{friendState.error}</div>

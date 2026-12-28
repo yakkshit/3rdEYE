@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-28
+
+### Fixed
+- Added Homebrew/local paths (`/opt/homebrew/bin`, `/usr/local/bin`) to `process.env.PATH` on macOS GUI launch so `ollama`, `brew`, `cloudflared`, `claude`, and `codex` are detected inside the `.dmg` app.
+- Added live `friend:state-updated` subscription + Copy buttons in Settings and automatic free `localhost.run` SSH tunnel fallback when `cloudflared` is not installed.
+
 ## [0.1.6] - 2026-12-28
 
 ### Fixed
