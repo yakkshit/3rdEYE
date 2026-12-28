@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.11] - 2026-12-28
+
+### Added & Fixed
+- **Dedicated Friend Mode (`Friend PC + Chat`)**: Added a dedicated `friend` HUD layout showing the friend's live PC screen on the top half and the friend's real-time chat messages on the bottom half (scrollable with `Alt+Up/Down`, formatted with Markdown), plus restored `Friend Mode (Screen + Chat)` in `cycleMode` and the system tray menu.
+
 ## [0.2.10] - 2026-12-28
 
 ### Fixed & Improved

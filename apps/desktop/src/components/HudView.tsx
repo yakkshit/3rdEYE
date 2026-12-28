@@ -11,7 +11,7 @@ import { MarkdownView } from "./MarkdownView";
 const MODE_META: Record<HudMode, { label: string; badge: string }> = {
   interview: { label: "Interview Mode", badge: "Live Context" },
   duo: { label: "Duo Mode", badge: "Friend + AI Split" },
-  friend: { label: "Friend Share", badge: "LAN / Tunnel" },
+  friend: { label: "Friend Mode", badge: "Friend PC + Chat" },
   general: { label: "General Mode", badge: "Coming Soon" },
 };
 
@@ -160,7 +160,115 @@ export function HudView({ settings }: { settings: AppSettings }) {
       )}
 
       {/* Main Content Area */}
-      {settings.mode === "duo" || settings.mode === "friend" || autoShowDuo ? (
+      {settings.mode === "friend" ? (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+          {/* Top Half: Friend's PC Screen */}
+          <div
+            style={{
+              flex: 1.15,
+              padding: 12,
+              borderBottom: "1px solid rgba(255,255,255,0.12)",
+              display: "flex",
+              flexDirection: "column",
+              minHeight: 0,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontSize: 11,
+                color: "#a1a1aa",
+                marginBottom: 8,
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Users size={13} color="#38bdf8" />
+                <span>Friend&apos;s PC Screen</span>
+              </span>
+              <span style={{ color: friendFrame ? "#34d399" : "#a1a1aa", fontSize: 10 }}>
+                {friendFrame ? "● Live" : "Waiting for share"}
+              </span>
+            </div>
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                borderRadius: 10,
+                border: "1px dashed rgba(255,255,255,0.16)",
+                background: "rgba(0,0,0,0.35)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+                padding: friendFrame ? 4 : 12,
+                textAlign: "center",
+                fontSize: 12,
+                color: "#a1a1aa",
+              }}
+            >
+              {friendFrame ? (
+                <img
+                  src={`data:image/jpeg;base64,${friendFrame}`}
+                  alt="Friend PC Screen"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "contain",
+                    borderRadius: 6,
+                  }}
+                />
+              ) : (
+                <span>
+                  Open Settings → Friend Mode &amp; Share the URL so your friend can click &ldquo;Share My Screen&rdquo; to display their PC here.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Half: Friend's Chat Responses */}
+          <div
+            ref={scrollRef}
+            style={{
+              flex: 0.85,
+              padding: 12,
+              overflowY: "auto",
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              fontSize: 13,
+              lineHeight: 1.5,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#38bdf8", marginBottom: 4 }}>
+              <Users size={13} />
+              <span>Friend&apos;s Chat</span>
+            </div>
+            {friendNotes.length === 0 ? (
+              <p style={{ margin: 0, color: "#a1a1aa", fontSize: 12 }}>
+                Messages sent by your friend from the shared link will appear here in real time.
+              </p>
+            ) : (
+              friendNotes.map((n, i) => (
+                <div
+                  key={i}
+                  style={{
+                    width: "100%",
+                    background: "rgba(56, 189, 248, 0.16)",
+                    border: "1px solid rgba(56, 189, 248, 0.25)",
+                    borderRadius: 8,
+                    padding: "7px 10px",
+                    color: "#f4f4f5",
+                  }}
+                >
+                  <MarkdownView content={n} />
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : settings.mode === "duo" || autoShowDuo ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
           {/* Top Half: Friend's View Area */}
           <div
