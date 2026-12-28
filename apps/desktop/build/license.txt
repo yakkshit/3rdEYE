@@ -1,0 +1,13 @@
+3rdeye Terms & Conditions and Privacy Policy (MIT License)
+
+By installing and using 3rdeye, you agree to the following:
+
+1. Open-Source License (MIT)
+3rdeye is free, open-source software provided "as is", without warranty of any kind.
+
+2. Local-First Privacy
+- Screen captures, audio transcripts, and local Ollama inference stay on your device unless you explicitly configure a cloud AI provider (Gemini, Claude, OpenAI) or start a Friend Mode session.
+- 3rdeye does not collect telemetry, sell user data, or upload your screen without your action.
+
+3. Responsible Use
+You are solely responsible for complying with applicable laws, employer policies, and interview or assessment rules when using 3rdeye.
