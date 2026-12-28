@@ -83,7 +83,7 @@ export class OllamaAdapter implements ProviderAdapter {
     };
 
     const visionInstalled = installed.find((m) =>
-      /vision|llava|moondream|vl|gemma3|vega/i.test(m)
+      /vision|llava|moondream|vl|gemma3/i.test(m)
     );
     const textFallback =
       resolveInstalled(this.model) ??
@@ -114,7 +114,8 @@ export class OllamaAdapter implements ProviderAdapter {
           options: {
             num_ctx: 4096,
             num_predict: 450,
-            temperature: 0.15,
+            temperature: 0.2,
+            repeat_penalty: 1.15,
           },
           messages: [
             ...(input.systemPrompt

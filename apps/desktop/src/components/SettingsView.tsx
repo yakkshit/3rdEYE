@@ -506,11 +506,29 @@ export function SettingsView({
             </label>
             <label style={labelStyle}>
               Active Model
-              <input
+              <select
                 value={settings.model}
                 onChange={(e) => void onSave({ ...settings, model: e.target.value })}
                 style={inputStyle}
-              />
+              >
+                {Array.from(
+                  new Set([
+                    settings.model,
+                    ...(hw?.installedModels ?? []),
+                    "qwen2.5-coder:3b",
+                    "gemma3:4b",
+                    "qwen2.5vl:3b",
+                    "qwen2.5-coder:7b",
+                  ])
+                )
+                  .filter(Boolean)
+                  .map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                      {hw?.installedModels.includes(m) ? " (installed)" : ""}
+                    </option>
+                  ))}
+              </select>
             </label>
           </div>
           {hw && (

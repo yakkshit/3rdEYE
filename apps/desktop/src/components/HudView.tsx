@@ -261,7 +261,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
                         ? "Autonomous • Listening"
                         : "Autonomous"
                       : "Manual"}{" "}
-            • {settings.provider}
+            • {settings.provider === "ollama" ? `ollama (${settings.model})` : settings.provider}
           </span>
         </div>
       </div>

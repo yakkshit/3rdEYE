@@ -272,8 +272,8 @@ export class LiveContextEngine {
 
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? `Question: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nGive a crisp 1-sentence answer to say aloud, then clean optimal code (if coding) + complexity.`
-          : "Solve the coding problem or question on screen. Give a crisp 1-sentence approach to say aloud, then clean optimal code + complexity.";
+          ? `Spoken Audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nCombine BOTH this spoken audio and the screen content below. Give a crisp 1-sentence answer to say aloud, then clean optimal code (if coding) + complexity.`
+          : "Combine BOTH the spoken audio context (if any) and the coding problem/question on screen below. Give a crisp 1-sentence approach to say aloud, then clean optimal code + complexity.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];

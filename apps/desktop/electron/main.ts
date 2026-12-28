@@ -289,16 +289,58 @@ function registerShortcuts(): void {
   });
 
   globalShortcut.register(s.cycleProvider, () => {
-    const providers: AppSettings["provider"][] = [
-      "auto",
-      "ollama",
-      "gemini",
-      "claude",
-      "openai",
-    ];
-    const idx = providers.indexOf(settings.provider);
-    const nextProvider = providers[(idx + 1) % providers.length] ?? "auto";
-    saveSettings({ ...settings, provider: nextProvider });
+    void (async () => {
+      let ollamaModels: string[] = [];
+      try {
+        const res = await fetch("http://127.0.0.1:11434/api/tags", {
+          signal: AbortSignal.timeout(800),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            models?: Array<{ name?: string }>;
+          };
+          ollamaModels = (data.models ?? [])
+            .map((m) => m.name ?? "")
+            .filter((n) => Boolean(n) && !/embed/i.test(n));
+        }
+      } catch {
+        // ignore if Ollama offline
+      }
+
+      const targets: Array<{ provider: AppSettings["provider"]; model: string }> = [
+        { provider: "auto", model: settings.model },
+        ...ollamaModels.map((m) => ({
+          provider: "ollama" as const,
+          model: m,
+        })),
+      ];
+      if (settings.apiKeys.gemini?.trim() || settings.apiKeys.geminiBackup?.trim()) {
+        targets.push({ provider: "gemini", model: settings.model });
+      }
+      if (settings.apiKeys.claude?.trim() || settings.apiKeys.claudeBackup?.trim()) {
+        targets.push({ provider: "claude", model: settings.model });
+      }
+      if (settings.apiKeys.openai?.trim() || settings.apiKeys.openaiBackup?.trim()) {
+        targets.push({ provider: "openai", model: settings.model });
+      }
+
+      const curIdx = targets.findIndex(
+        (t) =>
+          t.provider === settings.provider &&
+          (t.provider !== "ollama" || t.model === settings.model)
+      );
+      const next = targets[(curIdx + 1) % targets.length] ?? targets[0]!;
+      saveSettings({
+        ...settings,
+        provider: next.provider,
+        model: next.model,
+      });
+      safeSend(
+        hudWindow,
+        "live:status",
+        `Switched to ${next.provider === "ollama" ? `ollama (${next.model})` : next.provider}`
+      );
+    })();
   });
 
   globalShortcut.register(s.restartApp, () => {
