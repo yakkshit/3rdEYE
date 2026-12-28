@@ -225,6 +225,30 @@ export function SettingsView({
                 >
                   Re-check
                 </button>
+                {hw.whisperReady ? (
+                  <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+                    <CheckCircle2 size={14} /> Local Whisper ready
+                  </span>
+                ) : (
+                  <button
+                    style={secondaryBtnStyle}
+                    onClick={() => {
+                      setInstallMsg("Installing Local Whisper (whisper-cpp + ggml-tiny.en)...");
+                      setManualCmds([]);
+                      void window.thirdEye?.installWhisper().then((r) => {
+                        if (r.ok) {
+                          setInstallMsg("Local Whisper installed and ready!");
+                          void window.thirdEye?.inspectHardware().then(setHw);
+                        } else {
+                          setInstallMsg(r.error ?? "Run manually:");
+                          if (r.manualCommands) setManualCmds(r.manualCommands);
+                        }
+                      });
+                    }}
+                  >
+                    Install Local Whisper (75MB)
+                  </button>
+                )}
               </div>
               {installMsg && <div style={{ fontSize: 12, color: "#fbbf24" }}>{installMsg}</div>}
               {manualCmds.length > 0 && (

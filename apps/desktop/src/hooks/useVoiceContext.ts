@@ -12,9 +12,9 @@ interface SpeechRecognitionLike {
 }
 
 const TARGET_SAMPLE_RATE = 16000;
-const VAD_RMS_THRESHOLD = 0.014;
+const VAD_RMS_THRESHOLD = 0.004;
 const MAX_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 3;
-const MIN_SPEECH_SAMPLES = TARGET_SAMPLE_RATE * 0.55;
+const MIN_SPEECH_SAMPLES = TARGET_SAMPLE_RATE * 0.35;
 const SILENCE_FLUSH_MS = 650;
 
 /**
@@ -25,9 +25,10 @@ const SILENCE_FLUSH_MS = 650;
 export function useVoiceContext(
   enabled: boolean,
   onTranscript?: (phrase: string) => void
-): { listening: boolean; lastPhrase: string } {
+): { listening: boolean; lastPhrase: string; micError: string } {
   const [listening, setListening] = useState(false);
   const [lastPhrase, setLastPhrase] = useState("");
+  const [micError, setMicError] = useState("");
 
   useEffect(() => {
     if (!enabled || !window.thirdEye) {
@@ -47,6 +48,7 @@ export function useVoiceContext(
     let audioCtx: AudioContext | null = null;
     let processor: ScriptProcessorNode | null = null;
     let source: MediaStreamAudioSourceNode | null = null;
+    let resumeTimer: ReturnType<typeof setInterval> | null = null;
 
     // Start Web Audio VAD + 16kHz WAV chunking for Whisper/Cloud transcription
     const startVadAudio = async () => {
@@ -63,7 +65,17 @@ export function useVoiceContext(
           return;
         }
 
+        setMicError("");
         audioCtx = new AudioContext({ sampleRate: TARGET_SAMPLE_RATE });
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume().catch(() => {});
+        }
+        resumeTimer = setInterval(() => {
+          if (audioCtx && audioCtx.state === "suspended") {
+            void audioCtx.resume().catch(() => {});
+          }
+        }, 2000);
+
         source = audioCtx.createMediaStreamSource(stream);
         processor = audioCtx.createScriptProcessor(4096, 1, 1);
 
@@ -115,8 +127,12 @@ export function useVoiceContext(
         source.connect(processor);
         processor.connect(audioCtx.destination);
         setListening(true);
-      } catch {
-        // Microphone unavailable or denied
+      } catch (err) {
+        setMicError(
+          err instanceof Error
+            ? `Mic blocked: ${err.message}`
+            : "Microphone access denied — enable in System Settings."
+        );
       }
     };
 
@@ -174,6 +190,7 @@ export function useVoiceContext(
     return () => {
       stopped = true;
       setListening(false);
+      if (resumeTimer) clearInterval(resumeTimer);
       unsubMainTranscript?.();
       try {
         processor?.disconnect();
@@ -191,7 +208,7 @@ export function useVoiceContext(
     };
   }, [enabled]);
 
-  return { listening, lastPhrase };
+  return { listening, lastPhrase, micError };
 }
 
 function encodeWavBase64(
