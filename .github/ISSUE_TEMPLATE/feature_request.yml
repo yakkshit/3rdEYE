@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest an improvement, new AI provider, or mode for 3rdeye
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or limitation does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should it work in the HUD, Friend Mode, or Web?
+    validations:
+      required: true
+  - type: checkboxes
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - label: Desktop HUD (Electron)
+        - label: AI Core / Ollama / Auto Mode
+        - label: Friend Mode / WebRTC / Tunneling
+        - label: Next.js Web / Docs

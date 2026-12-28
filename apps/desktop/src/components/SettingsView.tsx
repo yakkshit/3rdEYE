@@ -1,0 +1,288 @@
+import { useEffect, useState } from "react";
+import type { AppSettings, ProviderId, UpdateState } from "@3rdeye/shared";
+import type { HardwareInspectResult } from "../../electron/preload";
+import { CheckCircle2, Cpu, Download, RefreshCw, Shield, Sparkles } from "lucide-react";
+
+export function SettingsView({
+  settings,
+  onSave,
+}: {
+  settings: AppSettings;
+  onSave: (next: AppSettings) => Promise<void>;
+}) {
+  const [hw, setHw] = useState<HardwareInspectResult | null>(null);
+  const [installMsg, setInstallMsg] = useState<string>("");
+  const [manualCmds, setManualCmds] = useState<string[]>([]);
+  const [updateState, setUpdateState] = useState<UpdateState>({
+    status: "idle",
+    currentVersion: "0.1.0",
+  });
+
+  useEffect(() => {
+    if (!window.thirdEye) return;
+    void window.thirdEye.inspectHardware().then(setHw);
+    void window.thirdEye.getUpdateState().then(setUpdateState);
+    return window.thirdEye.onUpdateState(setUpdateState);
+  }, []);
+
+  const handleInstallOllama = async () => {
+    if (!window.thirdEye) return;
+    setInstallMsg("Checking & installing Ollama...");
+    const res = await window.thirdEye.installOllama();
+    if (res.ok) {
+      setInstallMsg("Ollama installed! Re-scanning hardware...");
+      setManualCmds([]);
+      setHw(await window.thirdEye.inspectHardware());
+    } else {
+      setInstallMsg(res.error ?? "Auto-install needs manual step:");
+      setManualCmds(res.manualCommands ?? []);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "#09090b",
+        color: "#f4f4f5",
+        padding: 28,
+        overflowY: "auto",
+        fontFamily: "inherit",
+      }}
+    >
+      <div style={{ maxWidth: 760, margin: "0 auto", display: "grid", gap: 20 }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>
+            3rdeye Setup &amp; Settings
+          </h1>
+          <p style={{ margin: "6px 0 0", color: "#a1a1aa", fontSize: 14 }}>
+            Configure local Ollama models, Auto Mode providers, Friend Mode sharing, and automatic updates.
+          </p>
+        </div>
+
+        {/* Terms & Onboarding */}
+        {!settings.onboardingComplete && (
+          <section style={cardStyle}>
+            <div style={cardHeaderStyle}>
+              <Shield size={17} color="#10b981" />
+              <span>Welcome &amp; Privacy Agreement</span>
+            </div>
+            <p style={{ margin: "8px 0 12px", fontSize: 13, color: "#d4d4d8", lineHeight: 1.5 }}>
+              3rdeye is MIT open-source and local-first. Screen captures and audio stay on your machine unless you enable a cloud provider or start a Friend Mode stream.
+            </p>
+            <button
+              style={primaryBtnStyle}
+              onClick={() =>
+                void onSave({
+                  ...settings,
+                  acceptedTerms: true,
+                  onboardingComplete: true,
+                })
+              }
+            >
+              Accept Terms &amp; Complete Onboarding
+            </button>
+          </section>
+        )}
+
+        {/* Hardware & Ollama */}
+        <section style={cardStyle}>
+          <div style={cardHeaderStyle}>
+            <Cpu size={17} color="#38bdf8" />
+            <span>Hardware &amp; Local AI (Ollama)</span>
+          </div>
+          {hw ? (
+            <div style={{ marginTop: 10, fontSize: 13, color: "#d4d4d8", display: "grid", gap: 8 }}>
+              <div>
+                <strong>Detected:</strong> {hw.spec.cpuModel} • {hw.spec.totalRamGb} GB RAM •{" "}
+                {hw.spec.platform} ({hw.spec.arch})
+              </div>
+              <div>
+                <strong>Recommended Tier ({hw.recommendation.tier}):</strong>{" "}
+                <code>{hw.recommendation.textModel}</code> +{" "}
+                <code>{hw.recommendation.visionModel}</code> (Whisper{" "}
+                <code>{hw.recommendation.whisperModel}</code>)
+              </div>
+              <div style={{ color: "#a1a1aa", fontSize: 12 }}>{hw.recommendation.reason}</div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4 }}>
+                {hw.ollamaInstalled ? (
+                  <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6 }}>
+                    <CheckCircle2 size={15} /> Ollama is installed
+                  </span>
+                ) : (
+                  <button style={primaryBtnStyle} onClick={() => void handleInstallOllama()}>
+                    Install Ollama Automatically
+                  </button>
+                )}
+                <button
+                  style={secondaryBtnStyle}
+                  onClick={() => void window.thirdEye?.inspectHardware().then(setHw)}
+                >
+                  Re-check
+                </button>
+              </div>
+              {installMsg && <div style={{ fontSize: 12, color: "#fbbf24" }}>{installMsg}</div>}
+              {manualCmds.length > 0 && (
+                <pre style={preStyle}>{manualCmds.join("\n")}</pre>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: "#a1a1aa", marginTop: 8 }}>Scanning specs...</div>
+          )}
+        </section>
+
+        {/* AI Provider & Mode */}
+        <section style={cardStyle}>
+          <div style={cardHeaderStyle}>
+            <Sparkles size={17} color="#a78bfa" />
+            <span>AI Provider &amp; Live Mode</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
+            <label style={labelStyle}>
+              Provider
+              <select
+                value={settings.provider}
+                onChange={(e) =>
+                  void onSave({ ...settings, provider: e.target.value as ProviderId })
+                }
+                style={inputStyle}
+              >
+                <option value="auto">Auto Mode (Smart Fallback)</option>
+                <option value="ollama">Ollama (100% Local &amp; Free)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="claude">Anthropic Claude</option>
+                <option value="openai">OpenAI / Codex</option>
+                <option value="claude-cli">Claude Code CLI</option>
+                <option value="codex-cli">Codex CLI</option>
+              </select>
+            </label>
+            <label style={labelStyle}>
+              Active Model
+              <input
+                value={settings.model}
+                onChange={(e) => void onSave({ ...settings, model: e.target.value })}
+                style={inputStyle}
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Automatic Updates */}
+        <section style={cardStyle}>
+          <div style={cardHeaderStyle}>
+            <Download size={17} color="#10b981" />
+            <span>Automatic Updates</span>
+          </div>
+          <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <div style={{ fontSize: 13, color: "#d4d4d8" }}>
+              <div>Current version: <strong>v{updateState.currentVersion}</strong></div>
+              <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 2 }}>
+                Status: {updateState.status}
+                {updateState.availableVersion ? ` (v${updateState.availableVersion})` : ""}
+                {typeof updateState.progressPercent === "number" ? ` — ${updateState.progressPercent}%` : ""}
+                {updateState.error ? ` — ${updateState.error}` : ""}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                style={secondaryBtnStyle}
+                onClick={() => void window.thirdEye?.checkForUpdates()}
+              >
+                <RefreshCw size={13} style={{ marginRight: 6 }} />
+                Check for Updates
+              </button>
+              {updateState.status === "available" && (
+                <button
+                  style={primaryBtnStyle}
+                  onClick={() => void window.thirdEye?.downloadUpdate()}
+                >
+                  Download Update
+                </button>
+              )}
+              {updateState.status === "downloaded" && (
+                <button
+                  style={primaryBtnStyle}
+                  onClick={() => void window.thirdEye?.installUpdate()}
+                >
+                  Restart &amp; Install
+                </button>
+              )}
+            </div>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: "#d4d4d8" }}>
+            <input
+              type="checkbox"
+              checked={settings.autoUpdate}
+              onChange={(e) => void onSave({ ...settings, autoUpdate: e.target.checked })}
+            />
+            Automatically download updates in the background
+          </label>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+const cardStyle: React.CSSProperties = {
+  background: "#111114",
+  border: "1px solid #27272a",
+  borderRadius: 12,
+  padding: 18,
+};
+
+const cardHeaderStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  fontWeight: 600,
+  fontSize: 15,
+};
+
+const labelStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  fontSize: 12,
+  color: "#a1a1aa",
+};
+
+const inputStyle: React.CSSProperties = {
+  background: "#18181b",
+  border: "1px solid #27272a",
+  borderRadius: 8,
+  padding: "8px 10px",
+  color: "#f4f4f5",
+  fontSize: 13,
+};
+
+const primaryBtnStyle: React.CSSProperties = {
+  background: "#10b981",
+  color: "#09090b",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 14px",
+  fontWeight: 600,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const secondaryBtnStyle: React.CSSProperties = {
+  background: "#18181b",
+  color: "#f4f4f5",
+  border: "1px solid #27272a",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontSize: 13,
+  cursor: "pointer",
+  display: "inline-flex",
+  alignItems: "center",
+};
+
+const preStyle: React.CSSProperties = {
+  background: "#09090b",
+  border: "1px solid #27272a",
+  borderRadius: 8,
+  padding: 10,
+  fontSize: 12,
+  overflowX: "auto",
+};

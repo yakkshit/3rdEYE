@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a crash, capture-protection issue, shortcut conflict, or UI bug in 3rdeye
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11
+        - Windows 10
+        - Web (Next.js)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App Version
+      placeholder: "e.g., 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode / Area
+      options:
+        - Interview Mode (Live Screen/Audio)
+        - Friend Mode / Duo Split
+        - AI Provider / Ollama / Auto Mode
+        - Installer / Auto-Updater
+        - Global Shortcuts / HUD Overlay
+        - Web App
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open 3rdeye
+        2. Switch to...
+        3. Press Ctrl+Option+...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or hardware specs
+      description: RAM, GPU, Ollama version, or console output (redact any API keys).
+      render: shell

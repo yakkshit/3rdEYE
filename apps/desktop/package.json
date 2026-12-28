@@ -1,0 +1,84 @@
+{
+  "name": "@3rdeye/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "3rdeye capture-protected transparent AI & Duo HUD",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.main.json && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
+    "dist:mac": "bun run build && electron-builder --mac dmg",
+    "dist:win": "bun run build && electron-builder --win nsis",
+    "clean": "rm -rf dist dist-electron release"
+  },
+  "dependencies": {
+    "@3rdeye/ai-core": "workspace:*",
+    "@3rdeye/shared": "workspace:*",
+    "electron-updater": "^6.6.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.2",
+    "vite": "^6.3.2"
+  },
+  "build": {
+    "appId": "ai.3rdeye.desktop",
+    "productName": "3rdeye",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "yakkshit",
+        "repo": "3rdEYE"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "3rdeye uses microphone audio for local live interview transcription.",
+        "NSScreenCaptureUsageDescription": "3rdeye captures screen context locally for AI assistance and Friend Mode sharing."
+      }
+    },
+    "dmg": {
+      "title": "3rdeye Installer"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "license": "build/license.txt",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

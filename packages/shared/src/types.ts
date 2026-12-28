@@ -1,0 +1,76 @@
+export type HudMode = "interview" | "friend" | "duo" | "general";
+
+export type ProviderId =
+  | "auto"
+  | "ollama"
+  | "gemini"
+  | "claude"
+  | "openai"
+  | "claude-cli"
+  | "codex-cli";
+
+export interface ShortcutMap {
+  toggleHud: string;
+  scrollUp: string;
+  scrollDown: string;
+  moveUp: string;
+  moveDown: string;
+  moveLeft: string;
+  moveRight: string;
+  captureAndSolve: string;
+  toggleLiveMode: string;
+  cycleMode: string;
+}
+
+export interface UpdateState {
+  status:
+    | "idle"
+    | "checking"
+    | "available"
+    | "not-available"
+    | "downloading"
+    | "downloaded"
+    | "error";
+  currentVersion: string;
+  availableVersion?: string;
+  progressPercent?: number;
+  error?: string;
+}
+
+export interface HardwareSpec {
+  platform: "darwin" | "win32" | "linux";
+  arch: string;
+  totalRamGb: number;
+  cpuModel: string;
+  cpuCores: number;
+  hasAppleSilicon: boolean;
+  gpuName?: string;
+}
+
+export interface OllamaModelRecommendation {
+  tier: "light" | "balanced" | "performance";
+  textModel: string;
+  visionModel: string;
+  whisperModel: "tiny" | "base" | "small";
+  reason: string;
+}
+
+export interface AppSettings {
+  onboardingComplete: boolean;
+  acceptedTerms: boolean;
+  mode: HudMode;
+  provider: ProviderId;
+  model: string;
+  liveModeEnabled: boolean;
+  hudOpacity: number;
+  autoUpdate: boolean;
+  includeAudioInFriendShare: boolean;
+  tunnelProvider: "cloudflared" | "ngrok" | "lan-only";
+  ngrokAuthToken?: string;
+  shortcuts: ShortcutMap;
+  apiKeys: {
+    gemini?: string;
+    claude?: string;
+    openai?: string;
+  };
+}

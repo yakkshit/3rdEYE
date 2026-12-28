@@ -1,0 +1,363 @@
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  screen,
+  Tray,
+  nativeImage,
+} from "electron";
+import { autoUpdater } from "electron-updater";
+import { exec } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import {
+  DEFAULT_SHORTCUTS,
+  recommendOllamaModels,
+  type AppSettings,
+  type HardwareSpec,
+  type HudMode,
+  type UpdateState,
+} from "@3rdeye/shared";
+
+const execAsync = promisify(exec);
+
+const DEFAULT_SETTINGS: AppSettings = {
+  onboardingComplete: false,
+  acceptedTerms: false,
+  mode: "interview",
+  provider: "auto",
+  model: "qwen2.5-coder:7b",
+  liveModeEnabled: true,
+  hudOpacity: 0.88,
+  autoUpdate: true,
+  includeAudioInFriendShare: false,
+  tunnelProvider: "cloudflared",
+  shortcuts: DEFAULT_SHORTCUTS,
+  apiKeys: {},
+};
+
+let hudWindow: BrowserWindow | null = null;
+let settingsWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let settings: AppSettings = { ...DEFAULT_SETTINGS };
+let updateState: UpdateState = {
+  status: "idle",
+  currentVersion: app.getVersion(),
+};
+
+function getSettingsPath(): string {
+  return path.join(app.getPath("userData"), "settings.json");
+}
+
+function loadSettings(): AppSettings {
+  try {
+    const raw = fs.readFileSync(getSettingsPath(), "utf-8");
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(next: AppSettings): void {
+  settings = next;
+  fs.mkdirSync(path.dirname(getSettingsPath()), { recursive: true });
+  fs.writeFileSync(getSettingsPath(), JSON.stringify(settings, null, 2), "utf-8");
+  hudWindow?.webContents.send("settings:updated", settings);
+  settingsWindow?.webContents.send("settings:updated", settings);
+}
+
+function getAppUrl(hashRoute: string): string {
+  if (process.env.VITE_DEV_SERVER_URL) {
+    return `${process.env.VITE_DEV_SERVER_URL}#${hashRoute}`;
+  }
+  return `file://${path.join(__dirname, "../dist/index.html")}#${hashRoute}`;
+}
+
+function createHudWindow(): void {
+  const display = screen.getPrimaryDisplay();
+  const { width, height } = display.workAreaSize;
+  const hudWidth = Math.min(440, Math.round(width * 0.34));
+  const hudHeight = Math.round(height * 0.92);
+
+  hudWindow = new BrowserWindow({
+    width: hudWidth,
+    height: hudHeight,
+    x: width - hudWidth - 16,
+    y: Math.round((height - hudHeight) / 2),
+    transparent: true,
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: false,
+    resizable: false,
+    focusable: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  // Apply OS-level screen-share capture protection
+  hudWindow.setContentProtection(true);
+  // Click-through: mouse stays on the real-time screen underneath
+  hudWindow.setIgnoreMouseEvents(true, { forward: true });
+  hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+  hudWindow.loadURL(getAppUrl("/hud"));
+}
+
+function openSettingsWindow(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 860,
+    height: 680,
+    title: "3rdeye — Setup & Settings",
+    backgroundColor: "#09090b",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  settingsWindow.loadURL(getAppUrl("/settings"));
+  settingsWindow.on("closed", () => {
+    settingsWindow = null;
+  });
+}
+
+function moveHud(dx: number, dy: number): void {
+  if (!hudWindow || hudWindow.isDestroyed()) return;
+  const [x = 0, y = 0] = hudWindow.getPosition();
+  hudWindow.setPosition(x + dx, y + dy);
+}
+
+function registerShortcuts(): void {
+  globalShortcut.unregisterAll();
+  const s = settings.shortcuts;
+
+  globalShortcut.register(s.toggleHud, () => {
+    if (!hudWindow) return;
+    if (hudWindow.isVisible()) {
+      hudWindow.hide();
+    } else {
+      hudWindow.showInactive();
+    }
+  });
+
+  globalShortcut.register(s.scrollUp, () => {
+    hudWindow?.webContents.send("hud:scroll", -140);
+  });
+
+  globalShortcut.register(s.scrollDown, () => {
+    hudWindow?.webContents.send("hud:scroll", 140);
+  });
+
+  globalShortcut.register(s.moveUp, () => moveHud(0, -40));
+  globalShortcut.register(s.moveDown, () => moveHud(0, 40));
+  globalShortcut.register(s.moveLeft, () => moveHud(-40, 0));
+  globalShortcut.register(s.moveRight, () => moveHud(40, 0));
+
+  globalShortcut.register(s.captureAndSolve, () => {
+    hudWindow?.webContents.send("hud:solve-now");
+  });
+
+  globalShortcut.register(s.toggleLiveMode, () => {
+    saveSettings({ ...settings, liveModeEnabled: !settings.liveModeEnabled });
+  });
+
+  globalShortcut.register(s.cycleMode, () => {
+    const order: HudMode[] = ["interview", "duo", "friend", "general"];
+    const idx = order.indexOf(settings.mode);
+    const nextMode = order[(idx + 1) % order.length] ?? "interview";
+    saveSettings({ ...settings, mode: nextMode });
+  });
+}
+
+function createTray(): void {
+  const icon = nativeImage.createEmpty();
+  tray = new Tray(icon);
+  tray.setTitle("3rdeye");
+  tray.setToolTip("3rdeye — Capture-Protected HUD");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: "Show / Hide HUD",
+        click: () => {
+          if (hudWindow?.isVisible()) hudWindow.hide();
+          else hudWindow?.showInactive();
+        },
+      },
+      {
+        label: "Settings & Onboarding",
+        click: () => openSettingsWindow(),
+      },
+      {
+        label: "Check for Updates",
+        click: () => {
+          void checkForUpdates();
+          openSettingsWindow();
+        },
+      },
+      { type: "separator" },
+      { label: "Quit 3rdeye", click: () => app.quit() },
+    ])
+  );
+}
+
+function broadcastUpdateState(next: Partial<UpdateState>): void {
+  updateState = { ...updateState, ...next, currentVersion: app.getVersion() };
+  settingsWindow?.webContents.send("updater:state", updateState);
+  hudWindow?.webContents.send("updater:state", updateState);
+}
+
+async function checkForUpdates(): Promise<UpdateState> {
+  try {
+    broadcastUpdateState({ status: "checking", error: undefined });
+    await autoUpdater.checkForUpdates();
+    return updateState;
+  } catch (err) {
+    broadcastUpdateState({
+      status: "error",
+      error: err instanceof Error ? err.message : "Failed to check updates",
+    });
+    return updateState;
+  }
+}
+
+function setupAutoUpdater(): void {
+  autoUpdater.autoDownload = settings.autoUpdate;
+
+  autoUpdater.on("checking-for-update", () => {
+    broadcastUpdateState({ status: "checking" });
+  });
+  autoUpdater.on("update-available", (info) => {
+    broadcastUpdateState({ status: "available", availableVersion: info.version });
+  });
+  autoUpdater.on("update-not-available", () => {
+    broadcastUpdateState({ status: "not-available" });
+  });
+  autoUpdater.on("download-progress", (progress) => {
+    broadcastUpdateState({
+      status: "downloading",
+      progressPercent: Math.round(progress.percent),
+    });
+  });
+  autoUpdater.on("update-downloaded", (info) => {
+    broadcastUpdateState({ status: "downloaded", availableVersion: info.version });
+  });
+  autoUpdater.on("error", (err) => {
+    broadcastUpdateState({ status: "error", error: err.message });
+  });
+
+  if (settings.autoUpdate && app.isPackaged) {
+    void checkForUpdates();
+  }
+}
+
+function detectHardwareSpec(): HardwareSpec {
+  const cpus = os.cpus();
+  const cpuModel = cpus[0]?.model ?? "Unknown CPU";
+  return {
+    platform: process.platform as HardwareSpec["platform"],
+    arch: process.arch,
+    totalRamGb: Math.round(os.totalmem() / 1024 ** 3),
+    cpuModel,
+    cpuCores: cpus.length,
+    hasAppleSilicon: process.platform === "darwin" && process.arch === "arm64",
+  };
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle("settings:get", () => settings);
+  ipcMain.handle("settings:save", (_e, next: AppSettings) => {
+    saveSettings(next);
+    autoUpdater.autoDownload = next.autoUpdate;
+    registerShortcuts();
+    return settings;
+  });
+
+  ipcMain.handle("hardware:inspect", async () => {
+    const spec = detectHardwareSpec();
+    const recommendation = recommendOllamaModels(spec);
+    let ollamaInstalled = false;
+    try {
+      const cmd = process.platform === "win32" ? "where ollama" : "which ollama";
+      await execAsync(cmd);
+      ollamaInstalled = true;
+    } catch {
+      ollamaInstalled = false;
+    }
+    return { spec, recommendation, ollamaInstalled };
+  });
+
+  ipcMain.handle("ollama:install", async () => {
+    if (process.platform === "darwin") {
+      try {
+        await execAsync("brew install ollama");
+        return { ok: true, method: "homebrew" };
+      } catch (err) {
+        return {
+          ok: false,
+          manualCommands: [
+            "brew install ollama",
+            "# Or download directly from https://ollama.com/download/mac",
+          ],
+          error: err instanceof Error ? err.message : "Install failed",
+        };
+      }
+    }
+    return {
+      ok: false,
+      manualCommands: [
+        "winget install Ollama.Ollama",
+        "# Or download directly from https://ollama.com/download/windows",
+      ],
+      error: "Run winget or the official Windows installer to complete setup.",
+    };
+  });
+
+  ipcMain.handle("updater:get-state", () => updateState);
+  ipcMain.handle("updater:check", () => checkForUpdates());
+  ipcMain.handle("updater:download", async () => {
+    await autoUpdater.downloadUpdate();
+    return updateState;
+  });
+  ipcMain.handle("updater:install", () => {
+    autoUpdater.quitAndInstall();
+  });
+}
+
+app.whenReady().then(() => {
+  if (process.platform === "darwin") {
+    app.dock?.hide();
+  }
+  settings = loadSettings();
+  registerIpcHandlers();
+  createHudWindow();
+  createTray();
+  registerShortcuts();
+  setupAutoUpdater();
+
+  if (!settings.onboardingComplete) {
+    openSettingsWindow();
+  }
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+});
+
+app.on("window-all-closed", () => {
+  // Keep running in tray on macOS/Windows
+});
