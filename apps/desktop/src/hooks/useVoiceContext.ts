@@ -88,6 +88,7 @@ export function useVoiceContext(
           if (speechSamples >= MIN_SPEECH_SAMPLES && totalSamples > 0) {
             const wavBase64 = encodeWavBase64(chunks, totalSamples, TARGET_SAMPLE_RATE);
             void window.thirdEye?.sendAudioChunk(wavBase64);
+            void window.thirdEye?.pushFriendAudioChunk(wavBase64);
           }
           chunks = [];
           totalSamples = 0;

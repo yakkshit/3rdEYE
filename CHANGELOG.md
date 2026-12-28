@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.26] - 2026-12-28
+
+### Fixed
+- **Fixed Friend Mode & Duo Sharing Audio + Tunnel Reliability**:
+  - Wired `pushFriendAudioChunk` from `useVoiceContext` to `FriendShareServer` and added an optional **"Listen to Host Audio: ON/OFF"** toggle in the friend browser viewer (`EventSource('/audio-stream')` + Web Audio WAV playback).
+  - Passed `/opt/homebrew/bin` & `/usr/local/bin` in `PATH` when spawning `cloudflared` and `ngrok`.
+  - Handled `204` empty frames and transient tunnel-warmup errors in `claimViewer()` so the viewer keeps polling cleanly instead of getting stuck.
+
 ## [0.2.25] - 2026-12-28
 
 ### Fixed

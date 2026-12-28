@@ -100,11 +100,14 @@ export class FriendShareServer {
 
   private startCloudflared(): void {
     try {
-      const proc = spawn("cloudflared", [
-        "tunnel",
-        "--url",
-        `http://127.0.0.1:${this.port}`,
-      ]);
+      const extraPath = `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`;
+      const bin = "/opt/homebrew/bin/cloudflared";
+      const proc = spawn(
+        process.platform === "darwin" ? "cloudflared" : "cloudflared",
+        ["tunnel", "--url", `http://127.0.0.1:${this.port}`],
+        { env: { ...process.env, PATH: extraPath } }
+      );
+      void bin;
       this.tunnelProc = proc;
 
       const onData = (chunk: Buffer) => {
@@ -171,12 +174,12 @@ export class FriendShareServer {
 
   private startNgrok(): void {
     try {
-      const proc = spawn("ngrok", [
-        "http",
-        String(this.port),
-        "--log",
-        "stdout",
-      ]);
+      const extraPath = `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`;
+      const proc = spawn(
+        "ngrok",
+        ["http", String(this.port), "--log", "stdout"],
+        { env: { ...process.env, PATH: extraPath } }
+      );
       this.tunnelProc = proc;
 
       const onData = (chunk: Buffer) => {
@@ -252,7 +255,7 @@ export class FriendShareServer {
         this.cachedHostFrameAt = now;
       }
       if (!base64) {
-        res.writeHead(204);
+        res.writeHead(204, { "Cache-Control": "no-store" });
         res.end();
         return;
       }
@@ -378,6 +381,7 @@ function renderViewerHtml(token: string): string {
   <div class="side">
     <strong>3rdeye • Friend Mode</strong>
     <button id="shareBtn" style="background:#38bdf8" onclick="toggleFriendScreen()">Share My Screen to Duo HUD</button>
+    <button id="audioBtn" style="background:#27272a;color:#f4f4f5;border:1px solid #3f3f46" onclick="toggleHostAudio()">Listen to Host Audio: OFF</button>
     <span style="font-size:12px;color:#a1a1aa">Chat / hints (appears with your screen in the Duo HUD):</span>
     <div id="chatLog" style="flex:1;overflow-y:auto;font-size:12px;color:#d4d4d8;display:flex;flex-direction:column;gap:6px;"></div>
     <textarea id="note" placeholder="Type a hint or solution snippet..."></textarea>
@@ -394,11 +398,15 @@ function renderViewerHtml(token: string): string {
     let pollTimer = null;
 
     async function claimViewer(resume) {
-      await fetch('/claim-viewer?token=' + token, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId })
-      });
+      try {
+        await fetch('/claim-viewer?token=' + token, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId })
+        });
+      } catch {
+        // Tunnel may still be warming up; keep polling
+      }
       viewerActive = true;
       takeoverBanner.style.display = 'none';
       if (resume) loadNextFrame();
@@ -414,7 +422,10 @@ function renderViewerHtml(token: string): string {
           takeoverBanner.style.display = 'flex';
           return;
         }
-        if (res.status === 200) {
+        if (res.status === 204) {
+          feedStatus.textContent = 'Waiting for host screen (grant Screen Recording on host)...';
+          feedStatus.style.display = 'block';
+        } else if (res.status === 200) {
           const blob = await res.blob();
           const url = URL.createObjectURL(blob);
           const prevUrl = img.dataset.objUrl;
@@ -425,7 +436,7 @@ function renderViewerHtml(token: string): string {
           feedStatus.style.display = 'none';
         }
       } catch {
-        feedStatus.textContent = 'Waiting for host screen...';
+        feedStatus.textContent = 'Connecting to host screen...';
         feedStatus.style.display = 'block';
       }
       if (viewerActive) {
@@ -433,6 +444,36 @@ function renderViewerHtml(token: string): string {
       }
     }
     claimViewer(true);
+
+    let audioSource = null;
+    let playbackCtx = null;
+    function toggleHostAudio() {
+      const btn = document.getElementById('audioBtn');
+      if (audioSource) {
+        audioSource.close();
+        audioSource = null;
+        btn.textContent = 'Listen to Host Audio: OFF';
+        btn.style.background = '#27272a';
+        return;
+      }
+      playbackCtx = playbackCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (playbackCtx.state === 'suspended') playbackCtx.resume();
+      audioSource = new EventSource('/audio-stream?token=' + token);
+      btn.textContent = 'Listen to Host Audio: ON';
+      btn.style.background = '#065f46';
+      audioSource.onmessage = async (ev) => {
+        try {
+          const bin = atob(ev.data);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const decoded = await playbackCtx.decodeAudioData(bytes.buffer);
+          const src = playbackCtx.createBufferSource();
+          src.buffer = decoded;
+          src.connect(playbackCtx.destination);
+          src.start();
+        } catch {}
+      };
+    }
 
     let shareTimer = null;
     let shareStream = null;
