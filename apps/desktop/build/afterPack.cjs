@@ -3,6 +3,7 @@ const path = require("node:path");
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== "darwin") return;
+  if (context.appOutDir.includes("-temp")) return;
   const appName = context.packager.appInfo.productFilename;
   const appPath = path.join(context.appOutDir, `${appName}.app`);
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", appPath], {
