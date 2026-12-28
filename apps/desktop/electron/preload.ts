@@ -48,6 +48,11 @@ const api = {
     ipcRenderer.on("hud:solve-now", handler);
     return () => ipcRenderer.removeListener("hud:solve-now", handler);
   },
+  onAskAudio: (cb: () => void): (() => void) => {
+    const handler = () => cb();
+    ipcRenderer.on("hud:ask-audio", handler);
+    return () => ipcRenderer.removeListener("hud:ask-audio", handler);
+  },
 
   inspectHardware: (): Promise<HardwareInspectResult> =>
     ipcRenderer.invoke("hardware:inspect"),
@@ -88,6 +93,7 @@ const api = {
     return () => ipcRenderer.removeListener("live:transcript", handler);
   },
   solveNow: (): Promise<void> => ipcRenderer.invoke("live:solve-now"),
+  askAudio: (): Promise<void> => ipcRenderer.invoke("live:ask-audio"),
   onLiveResult: (
     cb: (ev: {
       text: string;

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.13] - 2026-12-28
+
+### Added & Improved
+- **On-the-Fly Audio Prompt (`⌘⌥A` / `Ctrl+Alt+A`) & Live Toggle (`⌘⌥L`)**: Added a dedicated `askAudio` shortcut, Tray item, and Settings **"Process Audio Prompt"** button to immediately answer using your audio context. Pressing `⌘⌥L` / `Ctrl+Alt+L` now toggles Autonomous Live Mode on the fly (and automatically unfreezes if paused).
+- **Clear HUD Activity States**: The HUD header now distinctly shows `Autonomous • Listening`, `Processing...`, `Responding...` (streaming), `Frozen`, or `Manual`.
+- **Guaranteed Local Ollama Fallback**: If cloud/auto providers fail at runtime, `LiveContextEngine` ensures local Ollama is running and retries locally with `ollama`.
+
 ## [0.2.12] - 2026-12-28
 
 ### Fixed & Improved
