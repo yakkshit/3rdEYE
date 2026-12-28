@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-28
+
+### Fixed
+- **Black Screen Fix**: Matched `desktopCapturer` to the primary `display_id`, added black-frame detection (`isBlackBitmap`), and added automatic macOS `screencapture` fallback.
+- **Reliable Interview AI Prompting**: Added built-in macOS Vision OCR (`VNRecognizeTextRequest`) so text-only local models (`qwen2.5-coder:3b`) read on-screen coding problems & text accurately, plus automatic `ensureOllamaRunning()` wake-up before solving.
+
 ## [0.2.5] - 2026-12-28
 
 ### Fixed

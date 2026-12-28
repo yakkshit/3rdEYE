@@ -1,5 +1,10 @@
+import { execFile } from "node:child_process";
 import crypto from "node:crypto";
-import { desktopCapturer, screen } from "electron";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { desktopCapturer, nativeImage, screen } from "electron";
 import {
   AutoModeRouter,
   ClaudeAdapter,
@@ -9,6 +14,8 @@ import {
   OpenAIAdapter,
 } from "@3rdeye/ai-core";
 import type { AppSettings } from "@3rdeye/shared";
+
+const execFileAsync = promisify(execFile);
 
 interface TranscriptEntry {
   timestamp: number;
@@ -34,11 +41,13 @@ export class LiveContextEngine {
   private solving = false;
   private transcript: TranscriptEntry[] = [];
   private latestFrameBase64 = "";
+  private lastCaptureAt = 0;
 
   constructor(
     private readonly getSettings: () => AppSettings,
     private readonly onResult: (event: LiveSolveEvent) => void,
-    private readonly onStatus: (msg: string) => void
+    private readonly onStatus: (msg: string) => void,
+    private readonly ensureOllama?: () => Promise<boolean>
   ) {}
 
   start(): void {
@@ -78,30 +87,48 @@ export class LiveContextEngine {
   }
 
   async captureScreenBase64(): Promise<{ base64: string; hash: string } | null> {
+    const now = Date.now();
+    if (this.latestFrameBase64 && now - this.lastCaptureAt < 400) {
+      return { base64: this.latestFrameBase64, hash: this.lastFrameHash };
+    }
+
     const primary = screen.getPrimaryDisplay();
     const sources = await desktopCapturer.getSources({
       types: ["screen"],
       thumbnailSize: {
-        width: Math.min(1280, primary.size.width),
-        height: Math.min(720, primary.size.height),
+        width: Math.min(1440, primary.size.width),
+        height: Math.min(900, primary.size.height),
       },
     });
-    const source = sources[0];
-    if (!source || source.thumbnail.isEmpty()) {
+
+    const source =
+      sources.find((s) => s.display_id === String(primary.id)) ?? sources[0];
+
+    let img = source && !source.thumbnail.isEmpty() ? source.thumbnail : null;
+
+    if (!img || isBlackBitmap(img.resize({ width: 32, height: 18 }).toBitmap())) {
+      const fallback = await captureViaMacScreencapture();
+      if (fallback) {
+        img = fallback;
+      }
+    }
+
+    if (!img || img.isEmpty()) {
       this.onStatus(
-        "Screen capture empty — enable Screen Recording for 3rdeye in System Settings."
+        "Screen capture unavailable — enable Screen Recording for 3rdeye in System Settings."
       );
       return null;
     }
 
-    const jpeg = source.thumbnail.toJPEG(72);
+    const jpeg = img.toJPEG(74);
     if (jpeg.length === 0) return null;
-    const base64 = jpeg.toString("base64");
-    this.latestFrameBase64 = base64;
 
-    // Hash a downscaled slice for fast change detection
-    const small = source.thumbnail.resize({ width: 64, height: 36 }).toBitmap();
+    const base64 = jpeg.toString("base64");
+    const small = img.resize({ width: 64, height: 36 }).toBitmap();
     const hash = crypto.createHash("sha1").update(small).digest("hex");
+
+    this.latestFrameBase64 = base64;
+    this.lastCaptureAt = now;
     return { base64, hash };
   }
 
@@ -141,17 +168,34 @@ export class LiveContextEngine {
           : "Screen change detected — analyzing context..."
       );
 
+      if (this.ensureOllama && (settings.provider === "auto" || settings.provider === "ollama")) {
+        await this.ensureOllama();
+      }
+
       const screenshotBase64 =
         preCapturedBase64 ?? (await this.captureScreenBase64())?.base64;
+
+      // Extract on-screen text with macOS Vision OCR so text-only local models
+      // (like qwen2.5-coder:3b) can read coding problems & prompts accurately
+      const screenOcr =
+        screenshotBase64 && process.platform === "darwin"
+          ? await extractTextOnMac(screenshotBase64)
+          : "";
+
+      const promptParts = [
+        "Analyze the current screen and audio context. If there is a coding problem, interview question, or error, give the direct optimal solution with clean code and time/space complexity.",
+      ];
+      if (screenOcr.trim()) {
+        promptParts.push(`Extracted Screen Text:\n${screenOcr.trim().slice(0, 3500)}`);
+      }
 
       const router = this.buildRouter(settings);
       const res = await router.generateWithFallback(settings.provider, {
         screenshotBase64,
         transcriptWindow: this.getTranscriptWindow(),
         systemPrompt:
-          "You are 3rdeye, a concise real-time technical assistant in a transparent HUD. Give direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
-        prompt:
-          "Analyze the current screen and recent audio context. If there is a coding problem, question, or error, provide the best solution concisely.",
+          "You are 3rdeye, a concise real-time technical interview assistant in a transparent HUD. Give direct, structured answers, clean code when relevant, and time/space complexity. Keep prose tight.",
+        prompt: promptParts.join("\n\n"),
       });
 
       this.onResult({
@@ -163,7 +207,7 @@ export class LiveContextEngine {
       });
     } catch (err) {
       this.onStatus(
-        err instanceof Error ? err.message : "Failed to generate response."
+        err instanceof Error ? `AI Error: ${err.message}` : "Failed to generate response."
       );
     } finally {
       this.solving = false;
@@ -173,7 +217,7 @@ export class LiveContextEngine {
   private buildRouter(settings: AppSettings): AutoModeRouter {
     const router = new AutoModeRouter();
     router.register(
-      new OllamaAdapter("http://127.0.0.1:11434", settings.model, "llama3.2-vision:11b")
+      new OllamaAdapter("http://127.0.0.1:11434", settings.model, "moondream:latest")
     );
     router.register(new GeminiAdapter(settings.apiKeys.gemini));
     router.register(new ClaudeAdapter(settings.apiKeys.claude));
@@ -181,5 +225,67 @@ export class LiveContextEngine {
     router.register(new CliAdapter("claude-cli"));
     router.register(new CliAdapter("codex-cli"));
     return router;
+  }
+}
+
+function isBlackBitmap(buf: Buffer): boolean {
+  if (buf.length === 0) return true;
+  let nonBlackSamples = 0;
+  for (let i = 0; i < buf.length; i += 16) {
+    const b = buf[i] ?? 0;
+    const g = buf[i + 1] ?? 0;
+    const r = buf[i + 2] ?? 0;
+    if (r + g + b > 15) {
+      nonBlackSamples++;
+      if (nonBlackSamples >= 4) return false;
+    }
+  }
+  return true;
+}
+
+async function captureViaMacScreencapture(): Promise<Electron.NativeImage | null> {
+  if (process.platform !== "darwin") return null;
+  const tmpFile = path.join(os.tmpdir(), `3rdeye-cap-${Date.now()}.jpg`);
+  try {
+    await execFileAsync("screencapture", ["-x", "-t", "jpg", tmpFile], {
+      timeout: 4000,
+    });
+    const img = nativeImage.createFromPath(tmpFile);
+    return img.isEmpty() ? null : img;
+  } catch {
+    return null;
+  } finally {
+    fs.unlink(tmpFile, () => {});
+  }
+}
+
+async function extractTextOnMac(base64Jpeg: string): Promise<string> {
+  const tmpFile = path.join(os.tmpdir(), `3rdeye-ocr-${Date.now()}.jpg`);
+  try {
+    fs.writeFileSync(tmpFile, Buffer.from(base64Jpeg, "base64"));
+    const swiftScript = `
+import Foundation
+import Vision
+import AppKit
+let url = URL(fileURLWithPath: CommandLine.arguments[1])
+if let img = NSImage(contentsOf: url), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+  let req = VNRecognizeTextRequest()
+  req.recognitionLevel = .fast
+  let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+  try? handler.perform([req])
+  let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+  print(lines.joined(separator: "\\n"))
+}
+`;
+    const { stdout } = await execFileAsync(
+      "/usr/bin/swift",
+      ["-e", swiftScript, tmpFile],
+      { timeout: 5000, maxBuffer: 512 * 1024 }
+    );
+    return stdout;
+  } catch {
+    return "";
+  } finally {
+    fs.unlink(tmpFile, () => {});
   }
 }

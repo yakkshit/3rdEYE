@@ -588,7 +588,8 @@ app.whenReady().then(() => {
   liveEngine = new LiveContextEngine(
     () => settings,
     (event) => safeSend(hudWindow, "live:result", event),
-    (msg) => safeSend(hudWindow, "live:status", msg)
+    (msg) => safeSend(hudWindow, "live:status", msg),
+    () => ensureOllamaRunning()
   );
   friendServer = new FriendShareServer(
     async () => (await liveEngine?.captureScreenBase64())?.base64 ?? null,
