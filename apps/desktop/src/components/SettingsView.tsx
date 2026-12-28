@@ -288,7 +288,7 @@ export function SettingsView({
           )}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
             <label style={labelStyle}>
-              Gemini API Key
+              Gemini API Key (Primary)
               <input
                 type="password"
                 placeholder="AIza..."
@@ -303,7 +303,22 @@ export function SettingsView({
               />
             </label>
             <label style={labelStyle}>
-              Claude API Key
+              Gemini API Key (Backup)
+              <input
+                type="password"
+                placeholder="AIza... (optional backup)"
+                value={settings.apiKeys.geminiBackup ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, geminiBackup: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Claude API Key (Primary)
               <input
                 type="password"
                 placeholder="sk-ant-..."
@@ -318,7 +333,22 @@ export function SettingsView({
               />
             </label>
             <label style={labelStyle}>
-              OpenAI API Key
+              Claude API Key (Backup)
+              <input
+                type="password"
+                placeholder="sk-ant-... (optional backup)"
+                value={settings.apiKeys.claudeBackup ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, claudeBackup: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              OpenAI API Key (Primary)
               <input
                 type="password"
                 placeholder="sk-..."
@@ -327,6 +357,21 @@ export function SettingsView({
                   void onSave({
                     ...settings,
                     apiKeys: { ...settings.apiKeys, openai: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              OpenAI API Key (Backup)
+              <input
+                type="password"
+                placeholder="sk-... (optional backup)"
+                value={settings.apiKeys.openaiBackup ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, openaiBackup: e.target.value },
                   })
                 }
                 style={inputStyle}

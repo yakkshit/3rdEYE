@@ -59,22 +59,24 @@ export class OllamaAdapter implements ProviderAdapter {
       installed.find((m) => !/embed/i.test(m)) ??
       this.model;
 
+    const prompt = buildPrompt(input);
+    const hasOcrText = input.prompt.includes("Extracted Screen Text:");
     const useImage = Boolean(
-      input.screenshotBase64 && (hasModel(this.visionModel) || visionInstalled)
+      input.screenshotBase64 &&
+        !hasOcrText &&
+        (hasModel(this.visionModel) || visionInstalled)
     );
     const activeModel = useImage
       ? hasModel(this.visionModel)
         ? this.visionModel
         : (visionInstalled ?? textFallback)
       : textFallback;
-
-    const prompt = buildPrompt(input);
     const shouldStream = Boolean(onChunk);
 
     const res = await fetch(`${this.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
       body: JSON.stringify({
         model: activeModel,
         stream: shouldStream,
@@ -145,14 +147,17 @@ export class OllamaAdapter implements ProviderAdapter {
 
 export class GeminiAdapter implements ProviderAdapter {
   readonly id = "gemini" as const;
+  private readonly keys: string[];
 
   constructor(
-    private readonly apiKey?: string,
+    apiKey?: string | string[],
     private readonly model = "gemini-2.5-flash"
-  ) {}
+  ) {
+    this.keys = normalizeKeys(apiKey);
+  }
 
   async isAvailable(): Promise<boolean> {
-    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+    return this.keys.length > 0;
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
@@ -163,7 +168,7 @@ export class GeminiAdapter implements ProviderAdapter {
     input: LiveContextInput,
     onChunk?: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
-    if (!this.apiKey) throw new Error("Gemini API key not configured");
+    if (this.keys.length === 0) throw new Error("Gemini API key not configured");
     const parts: Array<Record<string, unknown>> = [{ text: buildPrompt(input) }];
     if (input.screenshotBase64) {
       parts.push({
@@ -176,78 +181,80 @@ export class GeminiAdapter implements ProviderAdapter {
     );
     let lastErr = "Gemini request failed";
 
-    for (const modelName of candidates) {
-      const endpoint = onChunk
-        ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${this.apiKey}`
-        : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${this.apiKey}`;
+    for (const apiKey of this.keys) {
+      for (const modelName of candidates) {
+        const endpoint = onChunk
+          ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`
+          : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(25000),
-        body: JSON.stringify({
-          ...(input.systemPrompt
-            ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
-            : {}),
-          contents: [{ parts }],
-        }),
-      });
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(25000),
+          body: JSON.stringify({
+            ...(input.systemPrompt
+              ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
+              : {}),
+            contents: [{ parts }],
+          }),
+        });
 
-      if (!res.ok) {
-        lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
-        continue;
-      }
-
-      if (!onChunk || !res.body) {
-        const data = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text =
-          data.candidates?.[0]?.content?.parts
-            ?.map((p) => p.text ?? "")
-            .join("")
-            .trim() ?? "";
-        if (!text) {
-          lastErr = `Gemini (${modelName}) returned empty response`;
+        if (!res.ok) {
+          lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
           continue;
         }
-        return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
-      }
 
-      let fullText = "";
-      await readSseStream(res.body, (dataStr) => {
-        try {
-          const parsed = JSON.parse(dataStr) as {
+        if (!onChunk || !res.body) {
+          const data = (await res.json()) as {
             candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
           };
-          const delta =
-            parsed.candidates?.[0]?.content?.parts
+          const text =
+            data.candidates?.[0]?.content?.parts
               ?.map((p) => p.text ?? "")
-              .join("") ?? "";
-          if (delta) {
-            fullText += delta;
-            onChunk({
-              text: fullText,
-              done: false,
-              providerUsed: "gemini",
-              modelUsed: modelName,
-            });
+              .join("")
+              .trim() ?? "";
+          if (!text) {
+            lastErr = `Gemini (${modelName}) returned empty response`;
+            continue;
           }
-        } catch {
-          // ignore partial SSE payload
+          return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
         }
-      });
 
-      if (!fullText.trim()) {
-        lastErr = `Gemini (${modelName}) returned empty stream`;
-        continue;
+        let fullText = "";
+        await readSseStream(res.body, (dataStr) => {
+          try {
+            const parsed = JSON.parse(dataStr) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            };
+            const delta =
+              parsed.candidates?.[0]?.content?.parts
+                ?.map((p) => p.text ?? "")
+                .join("") ?? "";
+            if (delta) {
+              fullText += delta;
+              onChunk({
+                text: fullText,
+                done: false,
+                providerUsed: "gemini",
+                modelUsed: modelName,
+              });
+            }
+          } catch {
+            // ignore partial SSE payload
+          }
+        });
+
+        if (!fullText.trim()) {
+          lastErr = `Gemini (${modelName}) returned empty stream`;
+          continue;
+        }
+        return {
+          text: fullText,
+          done: true,
+          providerUsed: "gemini",
+          modelUsed: modelName,
+        };
       }
-      return {
-        text: fullText,
-        done: true,
-        providerUsed: "gemini",
-        modelUsed: modelName,
-      };
     }
 
     throw new Error(lastErr);
@@ -256,14 +263,17 @@ export class GeminiAdapter implements ProviderAdapter {
 
 export class ClaudeAdapter implements ProviderAdapter {
   readonly id = "claude" as const;
+  private readonly keys: string[];
 
   constructor(
-    private readonly apiKey?: string,
+    apiKey?: string | string[],
     private readonly model = "claude-3-7-sonnet-latest"
-  ) {}
+  ) {
+    this.keys = normalizeKeys(apiKey);
+  }
 
   async isAvailable(): Promise<boolean> {
-    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+    return this.keys.length > 0;
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
@@ -274,7 +284,7 @@ export class ClaudeAdapter implements ProviderAdapter {
     input: LiveContextInput,
     onChunk?: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
-    if (!this.apiKey) throw new Error("Claude API key not configured");
+    if (this.keys.length === 0) throw new Error("Claude API key not configured");
     const content: Array<Record<string, unknown>> = [];
     if (input.screenshotBase64) {
       content.push({
@@ -289,76 +299,86 @@ export class ClaudeAdapter implements ProviderAdapter {
     content.push({ type: "text", text: buildPrompt(input) });
 
     const shouldStream = Boolean(onChunk);
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      signal: AbortSignal.timeout(25000),
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": this.apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        max_tokens: 1024,
-        stream: shouldStream,
-        ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
-        messages: [{ role: "user", content }],
-      }),
-    });
+    let lastErr = "Claude request failed";
 
-    if (!res.ok) {
-      throw new Error(`Claude error (${res.status}): ${await res.text()}`);
-    }
+    for (const apiKey of this.keys) {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        signal: AbortSignal.timeout(25000),
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: this.model,
+          max_tokens: 1024,
+          stream: shouldStream,
+          ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
+          messages: [{ role: "user", content }],
+        }),
+      });
 
-    if (!shouldStream || !res.body) {
-      const data = (await res.json()) as {
-        content?: Array<{ type: string; text?: string }>;
-      };
-      const text = data.content?.find((c) => c.type === "text")?.text ?? "";
-      return { text, done: true, providerUsed: "claude", modelUsed: this.model };
-    }
-
-    let fullText = "";
-    await readSseStream(res.body, (dataStr) => {
-      try {
-        const parsed = JSON.parse(dataStr) as {
-          type?: string;
-          delta?: { type?: string; text?: string };
-        };
-        if (parsed.type === "content_block_delta" && parsed.delta?.text) {
-          fullText += parsed.delta.text;
-          onChunk?.({
-            text: fullText,
-            done: false,
-            providerUsed: "claude",
-            modelUsed: this.model,
-          });
-        }
-      } catch {
-        // ignore partial SSE
+      if (!res.ok) {
+        lastErr = `Claude error (${res.status}): ${await res.text()}`;
+        continue;
       }
-    });
 
-    return {
-      text: fullText,
-      done: true,
-      providerUsed: "claude",
-      modelUsed: this.model,
-    };
+      if (!shouldStream || !res.body) {
+        const data = (await res.json()) as {
+          content?: Array<{ type: string; text?: string }>;
+        };
+        const text = data.content?.find((c) => c.type === "text")?.text ?? "";
+        return { text, done: true, providerUsed: "claude", modelUsed: this.model };
+      }
+
+      let fullText = "";
+      await readSseStream(res.body, (dataStr) => {
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            type?: string;
+            delta?: { type?: string; text?: string };
+          };
+          if (parsed.type === "content_block_delta" && parsed.delta?.text) {
+            fullText += parsed.delta.text;
+            onChunk?.({
+              text: fullText,
+              done: false,
+              providerUsed: "claude",
+              modelUsed: this.model,
+            });
+          }
+        } catch {
+          // ignore partial SSE
+        }
+      });
+
+      return {
+        text: fullText,
+        done: true,
+        providerUsed: "claude",
+        modelUsed: this.model,
+      };
+    }
+
+    throw new Error(lastErr);
   }
 }
 
 export class OpenAIAdapter implements ProviderAdapter {
   readonly id = "openai" as const;
+  private readonly keys: string[];
 
   constructor(
-    private readonly apiKey?: string,
+    apiKey?: string | string[],
     private readonly model = "gpt-4o-mini",
     private readonly baseUrl = "https://api.openai.com/v1"
-  ) {}
+  ) {
+    this.keys = normalizeKeys(apiKey);
+  }
 
   async isAvailable(): Promise<boolean> {
-    return Boolean(this.apiKey && this.apiKey.trim().length > 0);
+    return this.keys.length > 0;
   }
 
   async generate(input: LiveContextInput): Promise<AIStreamChunk> {
@@ -369,7 +389,7 @@ export class OpenAIAdapter implements ProviderAdapter {
     input: LiveContextInput,
     onChunk?: (chunk: AIStreamChunk) => void
   ): Promise<AIStreamChunk> {
-    if (!this.apiKey) throw new Error("OpenAI API key not configured");
+    if (this.keys.length === 0) throw new Error("OpenAI API key not configured");
     const content: Array<Record<string, unknown>> = [
       { type: "text", text: buildPrompt(input) },
     ];
@@ -381,65 +401,72 @@ export class OpenAIAdapter implements ProviderAdapter {
     }
 
     const shouldStream = Boolean(onChunk);
-    const res = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      signal: AbortSignal.timeout(25000),
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: this.model,
-        stream: shouldStream,
-        messages: [
-          ...(input.systemPrompt
-            ? [{ role: "system", content: input.systemPrompt }]
-            : []),
-          { role: "user", content },
-        ],
-      }),
-    });
+    let lastErr = "OpenAI request failed";
 
-    if (!res.ok) {
-      throw new Error(`OpenAI error (${res.status}): ${await res.text()}`);
-    }
+    for (const apiKey of this.keys) {
+      const res = await fetch(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        signal: AbortSignal.timeout(25000),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: this.model,
+          stream: shouldStream,
+          messages: [
+            ...(input.systemPrompt
+              ? [{ role: "system", content: input.systemPrompt }]
+              : []),
+            { role: "user", content },
+          ],
+        }),
+      });
 
-    if (!shouldStream || !res.body) {
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const text = data.choices?.[0]?.message?.content ?? "";
-      return { text, done: true, providerUsed: "openai", modelUsed: this.model };
-    }
-
-    let fullText = "";
-    await readSseStream(res.body, (dataStr) => {
-      if (dataStr === "[DONE]") return;
-      try {
-        const parsed = JSON.parse(dataStr) as {
-          choices?: Array<{ delta?: { content?: string } }>;
-        };
-        const delta = parsed.choices?.[0]?.delta?.content ?? "";
-        if (delta) {
-          fullText += delta;
-          onChunk?.({
-            text: fullText,
-            done: false,
-            providerUsed: "openai",
-            modelUsed: this.model,
-          });
-        }
-      } catch {
-        // ignore partial SSE
+      if (!res.ok) {
+        lastErr = `OpenAI error (${res.status}): ${await res.text()}`;
+        continue;
       }
-    });
 
-    return {
-      text: fullText,
-      done: true,
-      providerUsed: "openai",
-      modelUsed: this.model,
-    };
+      if (!shouldStream || !res.body) {
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = data.choices?.[0]?.message?.content ?? "";
+        return { text, done: true, providerUsed: "openai", modelUsed: this.model };
+      }
+
+      let fullText = "";
+      await readSseStream(res.body, (dataStr) => {
+        if (dataStr === "[DONE]") return;
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            choices?: Array<{ delta?: { content?: string } }>;
+          };
+          const delta = parsed.choices?.[0]?.delta?.content ?? "";
+          if (delta) {
+            fullText += delta;
+            onChunk?.({
+              text: fullText,
+              done: false,
+              providerUsed: "openai",
+              modelUsed: this.model,
+            });
+          }
+        } catch {
+          // ignore partial SSE
+        }
+      });
+
+      return {
+        text: fullText,
+        done: true,
+        providerUsed: "openai",
+        modelUsed: this.model,
+      };
+    }
+
+    throw new Error(lastErr);
   }
 }
 
@@ -462,6 +489,12 @@ export class RustLocalAdapter extends OpenAIAdapter {
       return false;
     }
   }
+}
+
+function normalizeKeys(apiKey?: string | string[]): string[] {
+  if (!apiKey) return [];
+  const list = Array.isArray(apiKey) ? apiKey : [apiKey];
+  return list.map((k) => k.trim()).filter(Boolean);
 }
 
 function buildPrompt(input: LiveContextInput): string {

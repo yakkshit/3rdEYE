@@ -77,7 +77,10 @@ export interface AppSettings {
   shortcuts: ShortcutMap;
   apiKeys: {
     gemini?: string;
+    geminiBackup?: string;
     claude?: string;
+    claudeBackup?: string;
     openai?: string;
+    openaiBackup?: string;
   };
 }
