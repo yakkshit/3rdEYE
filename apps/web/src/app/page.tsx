@@ -93,7 +93,7 @@ export default function HomePage() {
             <a href={BRAND.releasesUrl} target="_blank" rel="noreferrer">
               <Button size="lg">
                 <Download className="h-4 w-4" />
-                Download .dmg (macOS)
+                Download .pkg / .dmg (macOS)
               </Button>
             </a>
             <a href={BRAND.releasesUrl} target="_blank" rel="noreferrer">
@@ -104,7 +104,12 @@ export default function HomePage() {
             </a>
           </div>
           <p className="mt-3 text-xs text-zinc-500">
-            Includes automatic in-app updates and hardware-aware Ollama setup.
+            Includes native macOS .pkg &amp; Windows .exe wizards, auto-updates, and zero-trace uninstall.
+          </p>
+          <p className="mt-2 text-xs text-emerald-400/90">
+            Built on{" "}
+            <span className="font-semibold text-emerald-300">TypeHuman (.th)</span>{" "}
+            orchestration &amp; Rust-ready local inference (mistral.rs / Ollama).
           </p>
         </div>
 

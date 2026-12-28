@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+- **macOS `.pkg` Installer Wizard**: Native step-by-step installer (**Introduction → Read Me → Licence → Destination → Install → Summary**) alongside `.dmg`, `.zip`, and Windows `.exe`.
+- **Zero-Trace Clean Uninstaller**: Added `scripts/uninstall.sh` (macOS) and `scripts/uninstall.ps1` (Windows) + in-app copyable command to remove the app, caches, preferences, and downloaded models completely.
+- **Rust Local Model Bridge & TypeHuman (.th)**: Added `RustLocalAdapter` (`mistral.rs` / `llama-server` on `127.0.0.1:1234`) in `@3rdeye/ai-core` and highlighted **TypeHuman (.th)** orchestration on the Next.js web page.
+
 ## [0.1.14] - 2026-12-28
 
 ### Fixed
