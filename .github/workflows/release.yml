@@ -42,14 +42,16 @@ jobs:
         run: bun run build --filter=@3rdeye/shared --filter=@3rdeye/ai-core
 
       - name: Build & Package Desktop (${{ matrix.platform }})
+        working-directory: apps/desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bun --cwd apps/desktop run dist:${{ matrix.platform }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: bun run dist:${{ matrix.platform }} -- --publish never
 
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: 3rdeye-${{ matrix.platform }}
+          if-no-files-found: error
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.exe
@@ -72,6 +74,7 @@ jobs:
 
       - name: Prepare Release Notes from CHANGELOG.md
         run: |
+          mkdir -p artifacts
           TAG="${GITHUB_REF_NAME#v}"
           awk -v ver="$TAG" '
             $0 ~ "^## \\[" ver "\\]" { flag=1; next }
