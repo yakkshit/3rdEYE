@@ -42,6 +42,7 @@ export class LiveContextEngine {
   private lastAutoSolveAt = 0;
   private solving = false;
   private transcribing = false;
+  private lastSolvedTranscript = "";
   private transcript: TranscriptEntry[] = [];
   private latestFrameBase64 = "";
   private lastCaptureAt = 0;
@@ -83,15 +84,18 @@ export class LiveContextEngine {
 
     const settings = this.getSettings();
     const wordCount = clean.split(/\s+/).length;
+    const fullWindow = this.getTranscriptWindow();
     if (
       settings.liveModeEnabled &&
       !settings.frozen &&
       !this.solving &&
       (settings.mode === "interview" || settings.mode === "duo") &&
       (clean.endsWith("?") || wordCount >= 5) &&
+      fullWindow !== this.lastSolvedTranscript &&
       now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS
     ) {
       this.lastAutoSolveAt = now;
+      this.lastSolvedTranscript = fullWindow;
       void this.solve("voice");
     }
   }
@@ -175,19 +179,12 @@ export class LiveContextEngine {
     if (settings.frozen || !settings.liveModeEnabled || this.solving) return;
     if (settings.mode !== "interview" && settings.mode !== "duo") return;
 
-    const now = Date.now();
-    if (now - this.lastAutoSolveAt < MIN_AUTO_COOLDOWN_MS) return;
-
+    // Keep latest screen frame warm in memory without spamming duplicate AI solves.
+    // AI solves are triggered on Enter (manual) or new spoken audio context (voice).
     try {
-      const frame = await this.captureScreenBase64();
-      if (!frame) return;
-      if (frame.hash === this.lastFrameHash) return;
-
-      this.lastFrameHash = frame.hash;
-      this.lastAutoSolveAt = now;
-      await this.solve("auto-screen", frame.base64);
+      await this.captureScreenBase64();
     } catch {
-      // Keep background loop resilient; errors surface on manual solve
+      // Keep background capture resilient; errors surface on manual solve
     }
   }
 

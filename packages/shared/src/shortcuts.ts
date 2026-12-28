@@ -8,6 +8,8 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   toggleHud: "CommandOrControl+Alt+\\",
   scrollUp: "CommandOrControl+Alt+Up",
   scrollDown: "CommandOrControl+Alt+Down",
+  scrollLeft: "CommandOrControl+Alt+Left",
+  scrollRight: "CommandOrControl+Alt+Right",
   moveUp: "CommandOrControl+Alt+Shift+Up",
   moveDown: "CommandOrControl+Alt+Shift+Down",
   moveLeft: "CommandOrControl+Alt+Shift+Left",
@@ -37,8 +39,8 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
   {
     key: "scrollUp",
     label: "Scroll",
-    displayMac: "⌘⌥↑↓",
-    displayWin: "Ctrl+Alt+↑↓",
+    displayMac: "⌘⌥↑↓←→",
+    displayWin: "Ctrl+Alt+↑↓←→",
   },
   {
     key: "moveUp",

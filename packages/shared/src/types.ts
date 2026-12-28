@@ -13,6 +13,8 @@ export interface ShortcutMap {
   toggleHud: string;
   scrollUp: string;
   scrollDown: string;
+  scrollLeft: string;
+  scrollRight: string;
   moveUp: string;
   moveDown: string;
   moveLeft: string;
