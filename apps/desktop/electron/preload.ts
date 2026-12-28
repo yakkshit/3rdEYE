@@ -10,6 +10,7 @@ export interface HardwareInspectResult {
   spec: HardwareSpec;
   recommendation: OllamaModelRecommendation;
   ollamaInstalled: boolean;
+  screenAccess: string;
 }
 
 const api = {

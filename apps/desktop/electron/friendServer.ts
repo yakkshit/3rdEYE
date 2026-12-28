@@ -296,7 +296,12 @@ function renderViewerHtml(token: string): string {
   </style>
 </head>
 <body>
-  <div class="screen"><img id="feed" alt="Host Screen" /></div>
+  <div class="screen">
+    <div style="text-align:center;width:100%;">
+      <img id="feed" alt="Host Screen" style="display:none;margin:0 auto;" />
+      <div id="feedStatus" style="color:#a1a1aa;font-size:13px;">Connecting to host screen...</div>
+    </div>
+  </div>
   <div class="side">
     <strong>3rdeye • Friend Mode</strong>
     <button id="shareBtn" style="background:#38bdf8" onclick="toggleFriendScreen()">Share My Screen to Duo HUD</button>
@@ -309,7 +314,25 @@ function renderViewerHtml(token: string): string {
   <script>
     const token = ${JSON.stringify(token)};
     const img = document.getElementById('feed');
-    setInterval(() => { img.src = '/frame.jpg?token=' + token + '&t=' + Date.now(); }, 600);
+    const feedStatus = document.getElementById('feedStatus');
+    function loadNextFrame() {
+      const next = new Image();
+      next.onload = () => {
+        if (next.naturalWidth > 0) {
+          img.src = next.src;
+          img.style.display = 'block';
+          feedStatus.style.display = 'none';
+        }
+        setTimeout(loadNextFrame, 500);
+      };
+      next.onerror = () => {
+        feedStatus.textContent = 'Waiting for host screen (check Screen Recording permission on host)...';
+        feedStatus.style.display = 'block';
+        setTimeout(loadNextFrame, 1000);
+      };
+      next.src = '/frame.jpg?token=' + token + '&t=' + Date.now();
+    }
+    loadNextFrame();
     let shareTimer = null;
     let shareStream = null;
     async function toggleFriendScreen() {
