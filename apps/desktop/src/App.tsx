@@ -8,7 +8,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   acceptedTerms: false,
   mode: "interview",
   provider: "auto",
-  model: "qwen2.5-coder:7b",
+  model: "gemma3:4b",
   liveModeEnabled: true,
   frozen: false,
   hudOpacity: 0.28,

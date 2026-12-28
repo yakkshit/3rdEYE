@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.31] - 2026-12-29
+### Changed
+- Replaced `qwen2.5-coder` defaults with `gemma3:4b` (light / 8GB), `gemma3:12b` (balanced / 16GB), and `gemma3:27b` (performance / 32GB+) across hardware recommendations, desktop defaults, and Settings model selector for native multimodal vision + reasoning + coding.
+- Updated `scripts/finetune_3rdeye_colab.ipynb` base model to `unsloth/gemma-3-4b-it-bnb-4bit`.
+
 ## [0.2.30] - 2026-12-28
 
 ### Fixed & Improved

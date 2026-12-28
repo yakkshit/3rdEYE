@@ -12,7 +12,7 @@ describe("recommendOllamaModels", () => {
       hasAppleSilicon: true,
     });
     expect(rec.tier).toBe("light");
-    expect(rec.textModel).toBe("qwen2.5-coder:3b");
+    expect(rec.textModel).toBe("gemma3:4b");
   });
 
   it("selects performance tier for 32GB+ RAM", () => {
@@ -25,6 +25,6 @@ describe("recommendOllamaModels", () => {
       hasAppleSilicon: false,
     });
     expect(rec.tier).toBe("performance");
-    expect(rec.textModel).toBe("qwen2.5-coder:14b");
+    expect(rec.textModel).toBe("gemma3:27b");
   });
 });
