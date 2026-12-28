@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-28
+
+### Fixed
+- Upgraded GitHub Actions (`actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`) and replaced `softprops/action-gh-release@v2` with `gh release create` to eliminate Node.js 20 deprecation warnings.
+
 ## [0.1.9] - 2026-12-28
 
 ### Fixed
