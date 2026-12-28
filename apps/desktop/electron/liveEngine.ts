@@ -66,6 +66,10 @@ export class LiveContextEngine {
 
   start(): void {
     if (this.timer) return;
+    const settings = this.getSettings();
+    if (settings.provider === "auto" || settings.provider === "ollama") {
+      void new OllamaAdapter("http://127.0.0.1:11434", settings.model, "gemma3:4b").warmUp();
+    }
     this.timer = setInterval(() => {
       void this.tick();
     }, AUTO_POLL_MS);
@@ -259,25 +263,25 @@ export class LiveContextEngine {
           ? await extractTextOnMac(screenshotBase64)
           : "";
 
-      const transcriptWindow = this.getTranscriptWindow();
+      const transcriptWindow = this.getTranscriptWindow().slice(-450);
       const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const recentTurns = this.conversationHistory
-        .slice(-6)
-        .map((t) => `${t.role === "question" ? "Context" : "Prior Answer"}: ${t.text}`)
+        .slice(-2)
+        .map((t) => `${t.role === "question" ? "Q" : "A"}: ${t.text.slice(0, 220)}`)
         .join("\n");
 
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? `Latest Spoken Input: "${this.latestUtterance || transcriptWindow}"\n\nAnswer ONLY this latest spoken technical question or follow-up concisely using the conversation history and current screen. If there is code on screen, reference and solve it directly. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and complexity.`
-          : "Solve the current coding problem, technical question, or error shown on screen. Lead with a 1-sentence intuition to say out loud, then clean optimal code and complexity + edge cases.";
+          ? `Question: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nGive a crisp 1-sentence answer to say aloud, then clean optimal code (if coding) + complexity.`
+          : "Solve the coding problem or question on screen. Give a crisp 1-sentence approach to say aloud, then clean optimal code + complexity.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
         if (recentTurns) {
-          parts.push(`Previous Conversation:\n${recentTurns}`);
+          parts.push(`Prior:\n${recentTurns}`);
         }
         if (ocr.trim()) {
-          parts.push(`Extracted Screen Text:\n${ocr.trim().slice(0, 3500)}`);
+          parts.push(`Extracted Screen Text:\n${ocr.trim().slice(0, 1600)}`);
         }
         return parts.join("\n\n");
       };
