@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.21] - 2026-12-28
+
+### Added & Improved
+- **Persistent Scrollable Conversation Thread & Follow-Up Memory**:
+  - `HudView` now keeps a scrollable multi-turn conversation thread (`turns[]`, up to 15 turns) instead of overwriting prior answers, so you can scroll back up/down (`⌘⌥↑↓` or `⌘⌥I` mouse mode) across the entire interview.
+  - `LiveContextEngine` now remembers recent Q&A turns (`conversationHistory`) so follow-up questions build directly on your previous solution instead of starting over from scratch.
+  - Smart auto-scroll only advances when you're near the bottom or a new turn begins, never yanking your scroll position while reading earlier turns.
+
 ## [0.2.20] - 2026-12-28
 
 ### Improved

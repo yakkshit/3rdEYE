@@ -24,12 +24,18 @@ interface TranscriptEntry {
 }
 
 export interface LiveSolveEvent {
+  id: string;
   text: string;
   providerUsed: string;
   modelUsed: string;
   trigger: "auto-screen" | "manual" | "voice";
   timestamp: number;
   done: boolean;
+}
+
+interface ConversationTurn {
+  role: "question" | "answer";
+  text: string;
 }
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
@@ -45,6 +51,7 @@ export class LiveContextEngine {
   private transcribing = false;
   private lastSolvedTranscript = "";
   private transcript: TranscriptEntry[] = [];
+  private conversationHistory: ConversationTurn[] = [];
   private latestFrameBase64 = "";
   private lastCaptureAt = 0;
 
@@ -249,19 +256,31 @@ export class LiveContextEngine {
           : "";
 
       const transcriptWindow = this.getTranscriptWindow();
+      const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const recentTurns = this.conversationHistory
+        .slice(-6)
+        .map((t) => `${t.role === "question" ? "Context" : "Prior Answer"}: ${t.text}`)
+        .join("\n");
+
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? "Answer the latest spoken question or audio prompt concisely using the audio context and current screen. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and time/space complexity."
+          ? "Answer the latest spoken question or follow-up concisely using the conversation history, audio context, and current screen. If it's a follow-up to your prior answer, build directly on it instead of restarting from scratch. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and time/space complexity."
           : "Analyze the current screen and audio context to help the candidate crack the interview. Lead with a 1-sentence intuition to say out loud, then clean optimal code and time/space complexity + edge cases.";
 
-      const buildFullPrompt = (ocr: string) =>
-        ocr.trim()
-          ? `${basePrompt}\n\nExtracted Screen Text:\n${ocr.trim().slice(0, 3500)}`
-          : basePrompt;
+      const buildFullPrompt = (ocr: string) => {
+        const parts = [basePrompt];
+        if (recentTurns) {
+          parts.push(`Previous Conversation:\n${recentTurns}`);
+        }
+        if (ocr.trim()) {
+          parts.push(`Extracted Screen Text:\n${ocr.trim().slice(0, 3500)}`);
+        }
+        return parts.join("\n\n");
+      };
 
       const router = this.buildRouter(settings);
       const systemPrompt =
-        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and time/space complexity + edge cases. Keep prose tight.";
+        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and time/space complexity + edge cases. Keep prose tight and remember prior turns for follow-ups.";
 
       const emitChunk = (chunk: {
         text: string;
@@ -271,6 +290,7 @@ export class LiveContextEngine {
       }) => {
         if (chunk.text.trim()) {
           this.onResult({
+            id: solveId,
             text: chunk.text,
             providerUsed: chunk.providerUsed,
             modelUsed: chunk.modelUsed,
@@ -323,7 +343,19 @@ export class LiveContextEngine {
         throw new Error(`${res.providerUsed} returned an empty response.`);
       }
 
+      this.conversationHistory.push(
+        {
+          role: "question",
+          text: (transcriptWindow || `[${trigger} screen check]`).slice(-300),
+        },
+        { role: "answer", text: res.text.slice(0, 1200) }
+      );
+      if (this.conversationHistory.length > 8) {
+        this.conversationHistory = this.conversationHistory.slice(-8);
+      }
+
       this.onResult({
+        id: solveId,
         text: res.text,
         providerUsed: res.providerUsed,
         modelUsed: res.modelUsed,

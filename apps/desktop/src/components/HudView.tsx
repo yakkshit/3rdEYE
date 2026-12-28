@@ -26,7 +26,16 @@ export function HudView({ settings }: { settings: AppSettings }) {
   const [statusNote, setStatusNote] = useState(
     "Listening to live screen & audio context. Press Ctrl+Alt+Enter to force solve."
   );
-  const [aiResponse, setAiResponse] = useState<string>("");
+  const [turns, setTurns] = useState<
+    Array<{
+      id: string;
+      text: string;
+      providerUsed: string;
+      modelUsed: string;
+      trigger: string;
+      timestamp: number;
+    }>
+  >([]);
   const [activeModelLabel, setActiveModelLabel] = useState<string>(settings.model);
   const [friendNotes, setFriendNotes] = useState<string[]>([]);
   const [friendFrame, setFriendFrame] = useState<string>("");
@@ -70,12 +79,44 @@ export function HudView({ settings }: { settings: AppSettings }) {
     });
     const unsubResult = window.thirdEye.onLiveResult((ev) => {
       setActivityPhase(ev.done ? "idle" : "responding");
-      setAiResponse(ev.text);
+      const turnId = ev.id ?? String(ev.timestamp);
+      const el = scrollRef.current;
+      const wasNearBottom =
+        !el || el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+      let isNewTurn = false;
+
+      setTurns((prev) => {
+        const idx = prev.findIndex((t) => t.id === turnId);
+        if (idx >= 0) {
+          const next = [...prev];
+          next[idx] = {
+            ...next[idx]!,
+            text: ev.text,
+            providerUsed: ev.providerUsed,
+            modelUsed: ev.modelUsed,
+          };
+          return next;
+        }
+        isNewTurn = true;
+        return [
+          ...prev.slice(-14),
+          {
+            id: turnId,
+            text: ev.text,
+            providerUsed: ev.providerUsed,
+            modelUsed: ev.modelUsed,
+            trigger: ev.trigger,
+            timestamp: ev.timestamp,
+          },
+        ];
+      });
+
       setActiveModelLabel(`${ev.providerUsed}/${ev.modelUsed}`);
       setStatusNote(`Live (${ev.trigger})`);
-      const el = scrollRef.current;
-      if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
-        el.scrollTop = el.scrollHeight;
+      if (el && (wasNearBottom || isNewTurn)) {
+        requestAnimationFrame(() => {
+          el.scrollTop = el.scrollHeight;
+        });
       }
     });
     const unsubStatus = window.thirdEye.onLiveStatus((msg) => {
@@ -477,15 +518,29 @@ export function HudView({ settings }: { settings: AppSettings }) {
               lineHeight: 1.55,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#a1a1aa", marginBottom: 8 }}>
-              <Sparkles size={13} color="#10b981" />
-              <span>AI Responses ({activeModelLabel})</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "#a1a1aa", marginBottom: 8 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Sparkles size={13} color="#10b981" />
+                <span>AI Conversation ({activeModelLabel})</span>
+              </span>
+              {mouseInteractive && turns.length > 0 && (
+                <button
+                  onClick={() => setTurns([])}
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    border: "none",
+                    color: "#d4d4d8",
+                    borderRadius: 4,
+                    padding: "2px 6px",
+                    fontSize: 10,
+                    cursor: "pointer",
+                  }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
-            {aiResponse ? (
-              <MarkdownView content={aiResponse} />
-            ) : (
-              <p style={{ margin: 0, color: "#d4d4d8" }}>{statusNote}</p>
-            )}
+            <ResponseThread turns={turns} fallback={statusNote} />
           </div>
         </div>
       ) : (
@@ -503,23 +558,39 @@ export function HudView({ settings }: { settings: AppSettings }) {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 6,
+              justifyContent: "space-between",
               fontSize: 11,
               color: "#34d399",
               marginBottom: 10,
             }}
           >
-            <Radio size={13} />
-            <span>{modeInfo.badge}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <Radio size={13} />
+              <span>{modeInfo.badge}</span>
+            </span>
+            {mouseInteractive && turns.length > 0 && (
+              <button
+                onClick={() => setTurns([])}
+                style={{
+                  background: "rgba(255,255,255,0.08)",
+                  border: "none",
+                  color: "#d4d4d8",
+                  borderRadius: 4,
+                  padding: "2px 6px",
+                  fontSize: 10,
+                  cursor: "pointer",
+                }}
+              >
+                Clear
+              </button>
+            )}
           </div>
           {settings.mode === "general" ? (
             <p style={{ margin: 0, color: "#a1a1aa" }}>
               General Mode is on the roadmap for autonomous desktop &amp; meeting copilot workflows.
             </p>
-          ) : aiResponse ? (
-            <MarkdownView content={aiResponse} />
           ) : (
-            <p style={{ margin: 0, color: "#e4e4e7" }}>{statusNote}</p>
+            <ResponseThread turns={turns} fallback={statusNote} />
           )}
         </div>
       )}
@@ -546,6 +617,55 @@ export function HudView({ settings }: { settings: AppSettings }) {
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ResponseThread({
+  turns,
+  fallback,
+}: {
+  turns: Array<{
+    id: string;
+    text: string;
+    providerUsed: string;
+    modelUsed: string;
+    trigger: string;
+    timestamp: number;
+  }>;
+  fallback: string;
+}) {
+  if (turns.length === 0) {
+    return <p style={{ margin: 0, color: "#e4e4e7" }}>{fallback}</p>;
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {turns.map((turn, idx) => (
+        <div
+          key={turn.id}
+          style={{
+            paddingTop: idx > 0 ? 10 : 0,
+            borderTop: idx > 0 ? "1px solid rgba(255,255,255,0.1)" : undefined,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: 10,
+              color: "#71717a",
+              marginBottom: 6,
+            }}
+          >
+            <span style={{ color: "#34d399" }}>
+              {turn.trigger === "voice" ? "Voice" : "Screen"} • {turn.providerUsed}/{turn.modelUsed}
+            </span>
+            <span>{new Date(turn.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+          <MarkdownView content={turn.text} />
+        </div>
+      ))}
     </div>
   );
 }
