@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-28
+
+### Fixed
+- **Eliminated Post-Capture Freeze**: Added `AbortSignal.timeout(25000)` to all cloud/local AI `fetch()` calls, a 32s `solving` watchdog in `LiveContextEngine.solve()`, and skipped slow Swift OCR when multimodal cloud APIs (Gemini/Claude/OpenAI) are configured.
+- **Gemini Model Reliability**: Added `gemini-2.5-flash` → `gemini-2.0-flash` fallback and multi-part text joining in `GeminiAdapter`.
+
 ## [0.2.6] - 2026-12-28
 
 ### Fixed

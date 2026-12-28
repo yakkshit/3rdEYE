@@ -63,6 +63,7 @@ export class OllamaAdapter implements ProviderAdapter {
     const res = await fetch(`${this.baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(30000),
       body: JSON.stringify({
         model: activeModel,
         stream: false,
@@ -116,29 +117,48 @@ export class GeminiAdapter implements ProviderAdapter {
       });
     }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(input.systemPrompt
-            ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
-            : {}),
-          contents: [{ parts }],
-        }),
-      }
+    const candidates = [this.model, "gemini-2.0-flash"].filter(
+      (v, i, a) => a.indexOf(v) === i
     );
+    let lastErr = "Gemini request failed";
 
-    if (!res.ok) {
-      throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
+    for (const modelName of candidates) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${this.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(25000),
+          body: JSON.stringify({
+            ...(input.systemPrompt
+              ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
+              : {}),
+            contents: [{ parts }],
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
+        continue;
+      }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text =
+        data.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text ?? "")
+          .join("")
+          .trim() ?? "";
+      if (!text) {
+        lastErr = `Gemini (${modelName}) returned empty response`;
+        continue;
+      }
+      return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
     }
 
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    return { text, done: true, providerUsed: "gemini", modelUsed: this.model };
+    throw new Error(lastErr);
   }
 }
 
@@ -171,6 +191,7 @@ export class ClaudeAdapter implements ProviderAdapter {
 
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      signal: AbortSignal.timeout(25000),
       headers: {
         "Content-Type": "application/json",
         "x-api-key": this.apiKey,
@@ -223,6 +244,7 @@ export class OpenAIAdapter implements ProviderAdapter {
 
     const res = await fetch(`${this.baseUrl}/chat/completions`, {
       method: "POST",
+      signal: AbortSignal.timeout(25000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${this.apiKey}`,
