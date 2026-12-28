@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-28
+
+### Fixed
+- Switched Mode shortcut to `⌘⌥/` (`Ctrl+Alt+/`) and Hide/Show to `⌘⌥\` (`Ctrl+Alt+\`) so macOS never triggers Minimize All (`⌘⌥M`) or Hide Others (`⌘⌥H`).
+- Chained Friend Mode frame loading (`onload`/`onerror`) so slow tunnel connections never abort frames, and added macOS Screen Recording permission status + warning in Settings & HUD.
+
 ## [0.1.12] - 2026-12-28
 
 ### Fixed

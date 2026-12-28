@@ -5,7 +5,7 @@ import type { ShortcutMap } from "./types.js";
  * Avoids Option+Arrow word-jump/selection conflicts and Chrome Alt+Left/Right navigation.
  */
 export const DEFAULT_SHORTCUTS: ShortcutMap = {
-  toggleHud: "CommandOrControl+Alt+H",
+  toggleHud: "CommandOrControl+Alt+\\",
   scrollUp: "CommandOrControl+Alt+Up",
   scrollDown: "CommandOrControl+Alt+Down",
   moveUp: "CommandOrControl+Alt+Shift+Up",
@@ -17,7 +17,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   toggleFreeze: "CommandOrControl+Alt+F",
   opacityUp: "CommandOrControl+Alt+]",
   opacityDown: "CommandOrControl+Alt+[",
-  cycleMode: "CommandOrControl+Alt+M",
+  cycleMode: "CommandOrControl+Alt+/",
 };
 
 export interface ShortcutLegendItem {
@@ -31,8 +31,8 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
   {
     key: "toggleHud",
     label: "Hide/Show",
-    displayMac: "⌘⌥H",
-    displayWin: "Ctrl+Alt+H",
+    displayMac: "⌘⌥\\",
+    displayWin: "Ctrl+Alt+\\",
   },
   {
     key: "scrollUp",
@@ -73,7 +73,7 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
   {
     key: "cycleMode",
     label: "Mode",
-    displayMac: "⌘⌥M",
-    displayWin: "Ctrl+Alt+M",
+    displayMac: "⌘⌥/",
+    displayWin: "Ctrl+Alt+/",
   },
 ];

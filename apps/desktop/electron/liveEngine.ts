@@ -87,9 +87,15 @@ export class LiveContextEngine {
       },
     });
     const source = sources[0];
-    if (!source) return null;
+    if (!source || source.thumbnail.isEmpty()) {
+      this.onStatus(
+        "Screen capture empty — enable Screen Recording for 3rdeye in System Settings."
+      );
+      return null;
+    }
 
     const jpeg = source.thumbnail.toJPEG(72);
+    if (jpeg.length === 0) return null;
     const base64 = jpeg.toString("base64");
     this.latestFrameBase64 = base64;
 

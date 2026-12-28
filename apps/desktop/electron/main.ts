@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   screen,
+  systemPreferences,
   Tray,
   nativeImage,
 } from "electron";
@@ -78,8 +79,12 @@ function loadSettings(): AppSettings {
       ...parsed,
       shortcuts: { ...DEFAULT_SHORTCUTS, ...(parsed.shortcuts ?? {}) },
     };
-    // Migrate legacy v0.1.x Control+Alt shortcuts & opaque default
-    if (merged.shortcuts.scrollUp === "Control+Alt+Up") {
+    // Migrate legacy shortcuts that conflicted with macOS Spaces / Minimize / Hide Others
+    if (
+      merged.shortcuts.scrollUp === "Control+Alt+Up" ||
+      merged.shortcuts.cycleMode === "CommandOrControl+Alt+M" ||
+      merged.shortcuts.toggleHud === "CommandOrControl+Alt+H"
+    ) {
       merged.shortcuts = { ...DEFAULT_SHORTCUTS };
     }
     if (merged.hudOpacity === 0.88) {
@@ -356,7 +361,11 @@ function registerIpcHandlers(): void {
     } catch {
       ollamaInstalled = false;
     }
-    return { spec, recommendation, ollamaInstalled };
+    const screenAccess =
+      process.platform === "darwin"
+        ? systemPreferences.getMediaAccessStatus("screen")
+        : "granted";
+    return { spec, recommendation, ollamaInstalled, screenAccess };
   });
 
   ipcMain.handle("ollama:install", async () => {

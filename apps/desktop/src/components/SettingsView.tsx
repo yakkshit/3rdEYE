@@ -276,6 +276,11 @@ export function SettingsView({
             <Users size={17} color="#38bdf8" />
             <span>Friend Mode &amp; Duo Sharing</span>
           </div>
+          {hw && hw.screenAccess !== "granted" && (
+            <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: "rgba(251,191,36,0.12)", color: "#fbbf24", fontSize: 12 }}>
+              Screen Recording permission is <strong>{hw.screenAccess}</strong>. Enable <strong>3rdeye</strong> in System Settings → Privacy &amp; Security → Screen Recording so your friend can see your screen.
+            </div>
+          )}
           <div style={{ marginTop: 10, display: "grid", gap: 10, fontSize: 13 }}>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#d4d4d8" }}>
               <input
