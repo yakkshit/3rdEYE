@@ -50,6 +50,7 @@ export class LiveContextEngine {
   private pendingVoiceSolve = false;
   private transcribing = false;
   private lastSolvedTranscript = "";
+  private latestUtterance = "";
   private transcript: TranscriptEntry[] = [];
   private conversationHistory: ConversationTurn[] = [];
   private latestFrameBase64 = "";
@@ -84,6 +85,7 @@ export class LiveContextEngine {
     const last = this.transcript[this.transcript.length - 1];
     if (last && last.text === clean && now - last.timestamp < 4000) return;
 
+    this.latestUtterance = clean;
     this.transcript.push({ timestamp: now, text: clean });
     this.transcript = this.transcript.filter(
       (entry) => now - entry.timestamp <= TRANSCRIPT_WINDOW_MS
@@ -264,8 +266,8 @@ export class LiveContextEngine {
 
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? "Answer the latest spoken question or follow-up concisely using the conversation history, audio context, and current screen. If it's a follow-up to your prior answer, build directly on it instead of restarting from scratch. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and time/space complexity."
-          : "Analyze the current screen and audio context to help the candidate crack the interview. Lead with a 1-sentence intuition to say out loud, then clean optimal code and time/space complexity + edge cases.";
+          ? `Latest Spoken Input: "${this.latestUtterance || transcriptWindow}"\n\nAnswer ONLY this latest spoken question or follow-up concisely using the conversation history and current screen. If it builds on your prior answer, extend it directly instead of repeating the whole solution. Lead with a 1-sentence explanation to say out loud, then clean optimal code (if coding) and complexity.`
+          : "Analyze the current screen and audio context to help the candidate crack the interview. Lead with a 1-sentence intuition to say out loud, then clean optimal code and complexity + edge cases.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
@@ -280,7 +282,7 @@ export class LiveContextEngine {
 
       const router = this.buildRouter(settings);
       const systemPrompt =
-        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and time/space complexity + edge cases. Keep prose tight and remember prior turns for follow-ups.";
+        "You are 3rdeye, a real-time interview copilot in a transparent HUD. Help the candidate crack the interview: give a crisp 1-sentence approach to speak aloud, clean bug-free optimal code, and complexity + edge cases. Keep prose tight, remember prior turns for follow-ups, and NEVER use LaTeX dollar signs like $O(1)$ — write plain complexity like `O(1)` or `O(n log n)`.";
 
       const emitChunk = (chunk: {
         text: string;
