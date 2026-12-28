@@ -20,6 +20,8 @@ export interface ShortcutMap {
   captureAndSolve: string;
   toggleLiveMode: string;
   toggleFreeze: string;
+  opacityUp: string;
+  opacityDown: string;
   cycleMode: string;
 }
 

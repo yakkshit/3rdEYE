@@ -15,6 +15,8 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   captureAndSolve: "CommandOrControl+Alt+Return",
   toggleLiveMode: "CommandOrControl+Alt+L",
   toggleFreeze: "CommandOrControl+Alt+F",
+  opacityUp: "CommandOrControl+Alt+]",
+  opacityDown: "CommandOrControl+Alt+[",
   cycleMode: "CommandOrControl+Alt+M",
 };
 
@@ -61,6 +63,12 @@ export const HUD_SHORTCUT_LEGEND: ShortcutLegendItem[] = [
     label: "Freeze",
     displayMac: "⌘⌥F",
     displayWin: "Ctrl+Alt+F",
+  },
+  {
+    key: "opacityDown",
+    label: "Opacity",
+    displayMac: "⌘⌥[ / ]",
+    displayWin: "Ctrl+Alt+[ / ]",
   },
   {
     key: "cycleMode",

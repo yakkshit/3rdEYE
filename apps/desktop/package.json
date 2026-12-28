@@ -1,6 +1,6 @@
 {
   "name": "@3rdeye/desktop",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "3rdeye capture-protected transparent AI & Duo HUD",
   "main": "dist-electron/main.js",
@@ -9,8 +9,8 @@
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.main.json && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
-    "dist:mac": "bun run build && electron-builder --mac dmg",
-    "dist:win": "bun run build && electron-builder --win nsis",
+    "dist:mac": "bun run build && electron-builder --mac",
+    "dist:win": "bun run build && electron-builder --win",
     "clean": "rm -rf dist dist-electron release"
   },
   "dependencies": {
