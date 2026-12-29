@@ -1016,6 +1016,28 @@ export function SettingsView({
           >
             <input
               type="checkbox"
+              checked={settings.autoSolveEnabled ?? false}
+              onChange={(e) =>
+                void onSave({ ...settings, autoSolveEnabled: e.target.checked })
+              }
+            />
+            <span>
+              Auto-Send AI Responses in Background (leave unchecked for <strong>Token-Saver Mode</strong>: buffers transcript &amp; screen locally and solves only when you press <code>{settings.shortcuts.captureAndSolve}</code>)
+            </span>
+          </label>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              marginTop: 10,
+              fontSize: 12,
+              color: "#d4d4d8",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
               checked={settings.webSearchEnabled ?? true}
               onChange={(e) =>
                 void onSave({ ...settings, webSearchEnabled: e.target.checked })

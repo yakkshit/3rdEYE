@@ -13,6 +13,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   ollamaBackupUrl: "",
   whisperLanguage: "en",
   liveModeEnabled: true,
+  autoSolveEnabled: false,
   webSearchEnabled: true,
   frozen: false,
   hudOpacity: 0.28,
