@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.41] - 2026-12-29
+### Added
+- **Custom & Backup Ollama Endpoints:** Added `ollamaBaseUrl` and `ollamaBackupUrl` in Settings & `OllamaAdapter` so if your primary local Ollama server is unreachable, it automatically fails over to a backup endpoint (second PC, Tailscale, Colab, or ngrok).
+- **Clear Model & Whisper Visibility:** System Readiness Checklist & Hardware card now show the exact installed Ollama models and active Whisper model (`ggml-tiny.bin (Multi-lang)` vs `.en.bin`).
+- **AI-Assisted Interview Support:** Updated interview prompt to provide copy-paste AI prompts + verification steps + final solution when the interviewer asks you to use AI.
+
 ## [0.2.40] - 2026-12-29
 ### Fixed
 - **Settings Window Capture Protection:** Applied `setContentProtection(true)` to `settingsWindow` as well so opening Settings during a screen share stays hidden.

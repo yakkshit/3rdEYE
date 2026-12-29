@@ -4,33 +4,47 @@ export class OllamaAdapter implements ProviderAdapter {
   readonly id = "ollama" as const;
   private cachedModels: string[] = [];
   private cachedAt = 0;
+  private activeBaseUrl: string;
 
   constructor(
     private readonly baseUrl = "http://127.0.0.1:11434",
     private readonly model = "gemma3:4b",
-    private readonly visionModel = "gemma3:4b"
-  ) {}
+    private readonly visionModel = "gemma3:4b",
+    private readonly backupBaseUrl = ""
+  ) {
+    this.activeBaseUrl = (baseUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  }
+
+  private getEndpoints(): string[] {
+    return [this.baseUrl, this.backupBaseUrl]
+      .map((u) => (u ?? "").trim().replace(/\/+$/, ""))
+      .filter((u, i, a) => Boolean(u) && a.indexOf(u) === i);
+  }
 
   private async getInstalledModels(): Promise<string[]> {
     const now = Date.now();
     if (this.cachedModels.length > 0 && now - this.cachedAt < 15_000) {
       return this.cachedModels;
     }
-    try {
-      const res = await fetch(`${this.baseUrl}/api/tags`, {
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!res.ok) return this.cachedModels;
-      const data = (await res.json()) as { models?: Array<{ name?: string }> };
-      const models = (data.models ?? [])
-        .map((m) => m.name ?? "")
-        .filter(Boolean);
-      this.cachedModels = models;
-      this.cachedAt = now;
-      return models;
-    } catch {
-      return this.cachedModels;
+    for (const endpoint of this.getEndpoints()) {
+      try {
+        const res = await fetch(`${endpoint}/api/tags`, {
+          signal: AbortSignal.timeout(3000),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as { models?: Array<{ name?: string }> };
+        const models = (data.models ?? [])
+          .map((m) => m.name ?? "")
+          .filter(Boolean);
+        this.activeBaseUrl = endpoint;
+        this.cachedModels = models;
+        this.cachedAt = now;
+        return models;
+      } catch {
+        // try backup endpoint
+      }
     }
+    return this.cachedModels;
   }
 
   async isAvailable(): Promise<boolean> {
@@ -147,7 +161,7 @@ export class OllamaAdapter implements ProviderAdapter {
     const headerTimeout = setTimeout(() => controller.abort(), 45000);
     let res: Response;
     const sendChat = async (modelToUse: string, includeImage: boolean) =>
-      fetch(`${this.baseUrl}/api/chat`, {
+      fetch(`${this.activeBaseUrl}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,

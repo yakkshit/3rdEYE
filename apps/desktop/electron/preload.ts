@@ -18,6 +18,8 @@ export interface HardwareInspectResult {
   installedModels: string[];
   modelPulled: boolean;
   whisperReady: boolean;
+  activeWhisperModel: string | null;
+  whisperModels: string[];
   availableClis: {
     claude: boolean;
     codex: boolean;
