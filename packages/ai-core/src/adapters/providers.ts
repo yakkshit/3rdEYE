@@ -7,7 +7,7 @@ export class OllamaAdapter implements ProviderAdapter {
 
   constructor(
     private readonly baseUrl = "http://127.0.0.1:11434",
-    private readonly model = "qwen2.5-coder:7b",
+    private readonly model = "gemma3:4b",
     private readonly visionModel = "gemma3:4b"
   ) {}
 
@@ -222,87 +222,91 @@ export class GeminiAdapter implements ProviderAdapter {
 
     const candidates = [
       this.model,
+      "gemini-2.5-flash",
       "gemini-2.5-flash-lite",
       "gemini-2.0-flash",
       "gemini-2.0-flash-lite",
-      "gemini-1.5-flash-latest",
-      "gemini-1.5-flash",
-    ].filter((v, i, a) => a.indexOf(v) === i);
+    ].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i);
     let lastErr = "Gemini request failed";
 
     for (const apiKey of this.keys) {
       for (const modelName of candidates) {
-        const endpoint = onChunk
-          ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`
-          : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        try {
+          const endpoint = onChunk
+            ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`
+            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(25000),
-          body: JSON.stringify({
-            ...(input.systemPrompt
-              ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
-              : {}),
-            contents: [{ parts }],
-          }),
-        });
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(25000),
+            body: JSON.stringify({
+              ...(input.systemPrompt
+                ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
+                : {}),
+              contents: [{ parts }],
+            }),
+          });
 
-        if (!res.ok) {
-          lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
-          continue;
-        }
-
-        if (!onChunk || !res.body) {
-          const data = (await res.json()) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-          };
-          const text =
-            data.candidates?.[0]?.content?.parts
-              ?.map((p) => p.text ?? "")
-              .join("")
-              .trim() ?? "";
-          if (!text) {
-            lastErr = `Gemini (${modelName}) returned empty response`;
+          if (!res.ok) {
+            lastErr = `Gemini (${modelName}) error ${res.status}: ${await res.text()}`;
             continue;
           }
-          return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
-        }
 
-        let fullText = "";
-        await readSseStream(res.body, (dataStr) => {
-          try {
-            const parsed = JSON.parse(dataStr) as {
+          if (!onChunk || !res.body) {
+            const data = (await res.json()) as {
               candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
             };
-            const delta =
-              parsed.candidates?.[0]?.content?.parts
+            const text =
+              data.candidates?.[0]?.content?.parts
                 ?.map((p) => p.text ?? "")
-                .join("") ?? "";
-            if (delta) {
-              fullText += delta;
-              onChunk({
-                text: fullText,
-                done: false,
-                providerUsed: "gemini",
-                modelUsed: modelName,
-              });
+                .join("")
+                .trim() ?? "";
+            if (!text) {
+              lastErr = `Gemini (${modelName}) returned empty response`;
+              continue;
             }
-          } catch {
-            // ignore partial SSE payload
+            return { text, done: true, providerUsed: "gemini", modelUsed: modelName };
           }
-        });
 
-        if (!fullText.trim()) {
-          lastErr = `Gemini (${modelName}) returned empty stream`;
+          let fullText = "";
+          await readSseStream(res.body, (dataStr) => {
+            try {
+              const parsed = JSON.parse(dataStr) as {
+                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              };
+              const delta =
+                parsed.candidates?.[0]?.content?.parts
+                  ?.map((p) => p.text ?? "")
+                  .join("") ?? "";
+              if (delta) {
+                fullText += delta;
+                onChunk({
+                  text: fullText,
+                  done: false,
+                  providerUsed: "gemini",
+                  modelUsed: modelName,
+                });
+              }
+            } catch {
+              // ignore partial SSE payload
+            }
+          });
+
+          if (!fullText.trim()) {
+            lastErr = `Gemini (${modelName}) returned empty stream`;
+            continue;
+          }
+          return {
+            text: fullText,
+            done: true,
+            providerUsed: "gemini",
+            modelUsed: modelName,
+          };
+        } catch (err) {
+          lastErr = err instanceof Error ? err.message : "Gemini network error";
           continue;
         }
-        return {
-          text: fullText,
-          done: true,
-          providerUsed: "gemini",
-          modelUsed: modelName,
-        };
       }
     }
 
@@ -351,63 +355,68 @@ export class ClaudeAdapter implements ProviderAdapter {
     let lastErr = "Claude request failed";
 
     for (const apiKey of this.keys) {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        signal: AbortSignal.timeout(25000),
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: this.model,
-          max_tokens: 1024,
-          stream: shouldStream,
-          ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
-          messages: [{ role: "user", content }],
-        }),
-      });
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          signal: AbortSignal.timeout(25000),
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({
+            model: this.model,
+            max_tokens: 1024,
+            stream: shouldStream,
+            ...(input.systemPrompt ? { system: input.systemPrompt } : {}),
+            messages: [{ role: "user", content }],
+          }),
+        });
 
-      if (!res.ok) {
-        lastErr = `Claude error (${res.status}): ${await res.text()}`;
+        if (!res.ok) {
+          lastErr = `Claude error (${res.status}): ${await res.text()}`;
+          continue;
+        }
+
+        if (!shouldStream || !res.body) {
+          const data = (await res.json()) as {
+            content?: Array<{ type: string; text?: string }>;
+          };
+          const text = data.content?.find((c) => c.type === "text")?.text ?? "";
+          return { text, done: true, providerUsed: "claude", modelUsed: this.model };
+        }
+
+        let fullText = "";
+        await readSseStream(res.body, (dataStr) => {
+          try {
+            const parsed = JSON.parse(dataStr) as {
+              type?: string;
+              delta?: { type?: string; text?: string };
+            };
+            if (parsed.type === "content_block_delta" && parsed.delta?.text) {
+              fullText += parsed.delta.text;
+              onChunk?.({
+                text: fullText,
+                done: false,
+                providerUsed: "claude",
+                modelUsed: this.model,
+              });
+            }
+          } catch {
+            // ignore partial SSE
+          }
+        });
+
+        return {
+          text: fullText,
+          done: true,
+          providerUsed: "claude",
+          modelUsed: this.model,
+        };
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : "Claude network error";
         continue;
       }
-
-      if (!shouldStream || !res.body) {
-        const data = (await res.json()) as {
-          content?: Array<{ type: string; text?: string }>;
-        };
-        const text = data.content?.find((c) => c.type === "text")?.text ?? "";
-        return { text, done: true, providerUsed: "claude", modelUsed: this.model };
-      }
-
-      let fullText = "";
-      await readSseStream(res.body, (dataStr) => {
-        try {
-          const parsed = JSON.parse(dataStr) as {
-            type?: string;
-            delta?: { type?: string; text?: string };
-          };
-          if (parsed.type === "content_block_delta" && parsed.delta?.text) {
-            fullText += parsed.delta.text;
-            onChunk?.({
-              text: fullText,
-              done: false,
-              providerUsed: "claude",
-              modelUsed: this.model,
-            });
-          }
-        } catch {
-          // ignore partial SSE
-        }
-      });
-
-      return {
-        text: fullText,
-        done: true,
-        providerUsed: "claude",
-        modelUsed: this.model,
-      };
     }
 
     throw new Error(lastErr);
@@ -453,66 +462,71 @@ export class OpenAIAdapter implements ProviderAdapter {
     let lastErr = "OpenAI request failed";
 
     for (const apiKey of this.keys) {
-      const res = await fetch(`${this.baseUrl}/chat/completions`, {
-        method: "POST",
-        signal: AbortSignal.timeout(25000),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.model,
-          stream: shouldStream,
-          messages: [
-            ...(input.systemPrompt
-              ? [{ role: "system", content: input.systemPrompt }]
-              : []),
-            { role: "user", content },
-          ],
-        }),
-      });
+      try {
+        const res = await fetch(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          signal: AbortSignal.timeout(25000),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: this.model,
+            stream: shouldStream,
+            messages: [
+              ...(input.systemPrompt
+                ? [{ role: "system", content: input.systemPrompt }]
+                : []),
+              { role: "user", content },
+            ],
+          }),
+        });
 
-      if (!res.ok) {
-        lastErr = `OpenAI error (${res.status}): ${await res.text()}`;
+        if (!res.ok) {
+          lastErr = `OpenAI error (${res.status}): ${await res.text()}`;
+          continue;
+        }
+
+        if (!shouldStream || !res.body) {
+          const data = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const text = data.choices?.[0]?.message?.content ?? "";
+          return { text, done: true, providerUsed: "openai", modelUsed: this.model };
+        }
+
+        let fullText = "";
+        await readSseStream(res.body, (dataStr) => {
+          if (dataStr === "[DONE]") return;
+          try {
+            const parsed = JSON.parse(dataStr) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+            };
+            const delta = parsed.choices?.[0]?.delta?.content ?? "";
+            if (delta) {
+              fullText += delta;
+              onChunk?.({
+                text: fullText,
+                done: false,
+                providerUsed: "openai",
+                modelUsed: this.model,
+              });
+            }
+          } catch {
+            // ignore partial SSE
+          }
+        });
+
+        return {
+          text: fullText,
+          done: true,
+          providerUsed: "openai",
+          modelUsed: this.model,
+        };
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : "OpenAI network error";
         continue;
       }
-
-      if (!shouldStream || !res.body) {
-        const data = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
-        };
-        const text = data.choices?.[0]?.message?.content ?? "";
-        return { text, done: true, providerUsed: "openai", modelUsed: this.model };
-      }
-
-      let fullText = "";
-      await readSseStream(res.body, (dataStr) => {
-        if (dataStr === "[DONE]") return;
-        try {
-          const parsed = JSON.parse(dataStr) as {
-            choices?: Array<{ delta?: { content?: string } }>;
-          };
-          const delta = parsed.choices?.[0]?.delta?.content ?? "";
-          if (delta) {
-            fullText += delta;
-            onChunk?.({
-              text: fullText,
-              done: false,
-              providerUsed: "openai",
-              modelUsed: this.model,
-            });
-          }
-        } catch {
-          // ignore partial SSE
-        }
-      });
-
-      return {
-        text: fullText,
-        done: true,
-        providerUsed: "openai",
-        modelUsed: this.model,
-      };
     }
 
     throw new Error(lastErr);

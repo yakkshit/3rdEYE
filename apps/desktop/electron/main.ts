@@ -20,6 +20,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import {
   DEFAULT_SHORTCUTS,
+  getRecommendedModelCatalog,
+  normalizeModelPullTarget,
   recommendOllamaModels,
   type AppSettings,
   type HardwareSpec,
@@ -597,6 +599,7 @@ function registerIpcHandlers(): void {
     return {
       spec,
       recommendation,
+      catalog: getRecommendedModelCatalog(spec),
       ollamaInstalled: effectiveOllamaInstalled,
       ollamaRunning,
       installedModels,
@@ -678,12 +681,16 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("ollama:pull", async (_e, modelName: string) => {
+    const target = normalizeModelPullTarget(modelName);
+    if (!target) {
+      return { ok: false, error: "Enter a model name or Hugging Face URL." };
+    }
     try {
       const ready = await ensureOllamaRunning();
       if (!ready) {
         return {
           ok: false,
-          manualCommand: `ollama serve & ollama pull ${modelName}`,
+          manualCommand: `ollama serve & ollama pull ${target}`,
           error: "Could not start Ollama server automatically.",
         };
       }
@@ -691,22 +698,22 @@ function registerIpcHandlers(): void {
       const res = await fetch("http://127.0.0.1:11434/api/pull", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: modelName, stream: false }),
+        body: JSON.stringify({ name: target, stream: false }),
         signal: AbortSignal.timeout(600000),
       });
 
       if (!res.ok) {
         return {
           ok: false,
-          manualCommand: `ollama pull ${modelName}`,
+          manualCommand: `ollama pull ${target}`,
           error: `Ollama pull returned ${res.status}: ${await res.text()}`,
         };
       }
-      return { ok: true };
+      return { ok: true, normalizedModel: target };
     } catch (err) {
       return {
         ok: false,
-        manualCommand: `ollama serve & ollama pull ${modelName}`,
+        manualCommand: `ollama serve & ollama pull ${target}`,
         error: err instanceof Error ? err.message : "Failed to pull model",
       };
     }

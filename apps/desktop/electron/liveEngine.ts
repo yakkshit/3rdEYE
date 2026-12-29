@@ -256,6 +256,9 @@ export class LiveContextEngine {
         process.platform === "darwin" &&
         (settings.provider === "ollama" ||
           settings.provider === "auto" ||
+          settings.provider === "claude-cli" ||
+          settings.provider === "codex-cli" ||
+          settings.provider === "gemini-cli" ||
           !hasCloudKey);
 
       let screenOcr =
@@ -288,7 +291,9 @@ export class LiveContextEngine {
 
       const router = this.buildRouter(settings);
       const systemPrompt =
-        "You are 3rdeye, a real-time technical interview copilot. NEVER critique or comment on the candidate's engagement, tone, or behavior. ONLY output direct technical solutions: a crisp 1-sentence approach to speak aloud, clean bug-free optimal code for the problem on screen, and complexity + edge cases. Keep prose tight and NEVER use LaTeX dollar signs like $O(1)$ — write plain complexity like `O(1)` or `O(n log n)`.";
+        settings.mode === "general"
+          ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
+          : "You are 3rdeye, an elite real-time technical interview copilot helping the candidate crack the interview. NEVER critique the candidate's tone, engagement, or behavior. Structure every response cleanly:\n1. **Say aloud:** 1–2 natural sentences the candidate can speak immediately.\n2. **Optimal Solution:** Clean, bug-free, optimal code (or structured architecture points if non-coding).\n3. **Complexity & Edge Cases:** Plain backtick complexity like `O(n)` / `O(1)` (NEVER use LaTeX `$`) plus 2 key edge cases.";
 
       const emitChunk = (chunk: {
         text: string;
@@ -393,11 +398,14 @@ export class LiveContextEngine {
       new OllamaAdapter("http://127.0.0.1:11434", settings.model, "gemma3:4b")
     );
     router.register(
-      new GeminiAdapter([
-        settings.apiKeys.gemini ?? "",
-        settings.apiKeys.geminiBackup ?? "",
-        settings.apiKeys.geminiBackup2 ?? "",
-      ])
+      new GeminiAdapter(
+        [
+          settings.apiKeys.gemini ?? "",
+          settings.apiKeys.geminiBackup ?? "",
+          settings.apiKeys.geminiBackup2 ?? "",
+        ],
+        settings.model.startsWith("gemini-") ? settings.model : undefined
+      )
     );
     router.register(
       new ClaudeAdapter([
@@ -415,6 +423,7 @@ export class LiveContextEngine {
     );
     router.register(new CliAdapter("claude-cli"));
     router.register(new CliAdapter("codex-cli"));
+    router.register(new CliAdapter("gemini-cli"));
     return router;
   }
 }

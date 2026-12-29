@@ -7,7 +7,8 @@ export type ProviderId =
   | "claude"
   | "openai"
   | "claude-cli"
-  | "codex-cli";
+  | "codex-cli"
+  | "gemini-cli";
 
 export interface ShortcutMap {
   toggleHud: string;
@@ -62,6 +63,17 @@ export interface OllamaModelRecommendation {
   visionModel: string;
   whisperModel: "tiny" | "base" | "small";
   reason: string;
+}
+
+export interface CatalogModel {
+  id: string;
+  label: string;
+  source: "ollama" | "huggingface";
+  sizeLabel: string;
+  minRamGb: number;
+  fitsPc: boolean;
+  capabilities: string[];
+  note: string;
 }
 
 export interface AppSettings {

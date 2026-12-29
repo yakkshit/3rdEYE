@@ -44,6 +44,16 @@ describe("AutoModeRouter", () => {
     expect(result.text).toBe("local-fast");
   });
 
+  it("uses ONLY the selected provider when not in auto mode", async () => {
+    const router = new AutoModeRouter();
+    router.register(mockAdapter("claude-cli", { available: true, fail: true }));
+    router.register(mockAdapter("ollama", { available: true, reply: "local-ok" }));
+
+    await expect(
+      router.generateWithFallback("claude-cli", { prompt: "hello" })
+    ).rejects.toThrow("claude-cli failed");
+  });
+
   it("throws a clear error when no providers are available", async () => {
     const router = new AutoModeRouter();
     router.register(mockAdapter("ollama", { available: false }));

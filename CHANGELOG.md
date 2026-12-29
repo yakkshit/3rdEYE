@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.32] - 2026-12-29
+### Added
+- **PC-Spec Model Library (Ollama + Hugging Face):** Settings now shows open models matched to your PC's RAM (`gemma3`, `qwen2.5-coder`, `DeepSeek-R1` GGUFs) with one-click **Pull & Use**, plus a custom input accepting any Ollama tag or Hugging Face URL (`https://huggingface.co/...` auto-normalized to `hf.co/...`).
+- **Gemini CLI Provider:** Added `gemini-cli` (`gemini -p`) alongside `claude-cli` and `codex-cli`, with macOS Vision OCR screen extraction enabled for all CLI providers.
+
+### Fixed
+- **Strict Single-Provider Routing:** Selecting a specific provider (Gemini, Claude, OpenAI, Claude CLI, Codex CLI, Gemini CLI, or Ollama) now uses **only** that provider instead of silently falling back; **Auto Mode** tries Cloud APIs first and falls back to your local model.
+- **Gemini / Claude / OpenAI Resilience:** Wrapped API calls in network/timeout error handling inside key & model fallback loops and removed deprecated `gemini-1.5-flash*` 404 candidates.
+- **Interview Answer Quality:** Structured the interview copilot prompt (`Say aloud` → `Optimal Solution` → `Complexity & Edge Cases`) for crisp, candidate-ready answers.
+
 ## [0.2.31] - 2026-12-29
 ### Changed
 - Replaced `qwen2.5-coder` defaults with `gemma3:4b` (light / 8GB), `gemma3:12b` (balanced / 16GB), and `gemma3:27b` (performance / 32GB+) across hardware recommendations, desktop defaults, and Settings model selector for native multimodal vision + reasoning + coding.
