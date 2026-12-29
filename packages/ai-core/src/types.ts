@@ -4,6 +4,7 @@ export interface LiveContextInput {
   prompt: string;
   transcriptWindow?: string;
   screenshotBase64?: string;
+  audioBase64?: string;
   systemPrompt?: string;
 }
 
