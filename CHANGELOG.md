@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.46] - 2026-12-29
+### Improved
+- **Inline "Why" Code Comments:** Coding solutions now include concise inline comments explaining *why* each key step/data structure is chosen (and why not a slower alternative) so you can explain your code naturally to the interviewer without scrolling.
+
 ## [0.2.45] - 2026-12-29
 ### Added
 - **Direct Raw Audio Context for Gemini:** `LiveContextEngine` now attaches the latest 16 kHz WAV audio clip (`audioBase64`) to `GeminiAdapter` (`inline_data: audio/wav`) alongside the screenshot and transcript so Gemini hears accents and technical terms directly.
