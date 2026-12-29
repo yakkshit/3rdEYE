@@ -18,6 +18,8 @@ export function SettingsView({
   >([]);
   const [verifying, setVerifying] = useState(false);
   const [showThirdBackupKeys, setShowThirdBackupKeys] = useState(false);
+  const [customModelInput, setCustomModelInput] = useState("");
+  const [pullingModel, setPullingModel] = useState<string | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "0.1.0",
@@ -473,6 +475,156 @@ export function SettingsView({
               {manualCmds.length > 0 && (
                 <pre style={preStyle}>{manualCmds.join("\n")}</pre>
               )}
+
+              {/* PC-Spec Model Library (Ollama + Hugging Face) */}
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: 12,
+                  borderRadius: 10,
+                  background: "rgba(255,255,255,0.03)",
+                  border: "1px solid #27272a",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#e4e4e7" }}>
+                  Models Matched to Your PC ({hw.spec.totalRamGb} GB RAM) — Ollama &amp; Hugging Face
+                </div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {(hw.catalog ?? []).map((item) => {
+                    const isInstalled = hw.installedModels.some(
+                      (m) => m === item.id || m.startsWith(`${item.id}:`)
+                    );
+                    const isActive = settings.model === item.id;
+                    const isPulling = pullingModel === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 10,
+                          padding: "8px 10px",
+                          borderRadius: 8,
+                          background: isActive ? "rgba(56,189,248,0.1)" : "rgba(0,0,0,0.25)",
+                          border: isActive ? "1px solid rgba(56,189,248,0.45)" : "1px solid #27272a",
+                        }}
+                      >
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: 12, color: "#f4f4f5" }}>{item.label}</strong>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: "1px 6px",
+                                borderRadius: 999,
+                                background: item.source === "huggingface" ? "rgba(250,204,21,0.15)" : "rgba(56,189,248,0.15)",
+                                color: item.source === "huggingface" ? "#facc15" : "#38bdf8",
+                              }}
+                            >
+                              {item.source === "huggingface" ? "Hugging Face" : "Ollama"}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: "1px 6px",
+                                borderRadius: 999,
+                                background: item.fitsPc ? "rgba(52,211,153,0.15)" : "rgba(248,113,113,0.15)",
+                                color: item.fitsPc ? "#34d399" : "#f87171",
+                              }}
+                            >
+                              {item.fitsPc ? `Fits ${hw.spec.totalRamGb}GB` : `Needs ${item.minRamGb}GB+`}
+                            </span>
+                            <span style={{ fontSize: 11, color: "#a1a1aa" }}>{item.sizeLabel}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "#a1a1aa" }}>
+                            {item.note} ({item.capabilities.join(" • ")})
+                          </div>
+                        </div>
+                        <button
+                          style={isActive ? secondaryBtnStyle : primaryBtnStyle}
+                          disabled={Boolean(pullingModel) || isActive}
+                          onClick={() => {
+                            if (isInstalled) {
+                              void onSave({ ...settings, model: item.id });
+                              setInstallMsg(`Active model switched to ${item.id}`);
+                              return;
+                            }
+                            setPullingModel(item.id);
+                            setInstallMsg(`Pulling ${item.label} (${item.sizeLabel})...`);
+                            setManualCmds([]);
+                            void window.thirdEye
+                              ?.pullOllamaModel(item.id)
+                              .then((r) => {
+                                if (r.ok) {
+                                  const nextModel = r.normalizedModel ?? item.id;
+                                  void onSave({ ...settings, model: nextModel });
+                                  setInstallMsg(`Ready! Switched active model to ${nextModel}`);
+                                  void window.thirdEye?.inspectHardware().then(setHw);
+                                } else {
+                                  setInstallMsg(r.error ?? "Run manually:");
+                                  if (r.manualCommand) setManualCmds([r.manualCommand]);
+                                }
+                              })
+                              .finally(() => setPullingModel(null));
+                          }}
+                        >
+                          {isActive
+                            ? "Active"
+                            : isPulling
+                              ? "Pulling..."
+                              : isInstalled
+                                ? "Use Model"
+                                : "Pull & Use"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Ollama or Hugging Face Model Pull */}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+                  <input
+                    type="text"
+                    placeholder="Any Ollama tag (e.g. llama3.2:3b) or Hugging Face URL / hf.co/owner/repo:Q4_K_M"
+                    value={customModelInput}
+                    onChange={(e) => setCustomModelInput(e.target.value)}
+                    style={{ ...inputStyle, flex: 1 }}
+                  />
+                  <button
+                    style={primaryBtnStyle}
+                    disabled={!customModelInput.trim() || Boolean(pullingModel)}
+                    onClick={() => {
+                      const target = customModelInput.trim();
+                      setPullingModel(target);
+                      setInstallMsg(`Pulling custom model ${target}...`);
+                      setManualCmds([]);
+                      void window.thirdEye
+                        ?.pullOllamaModel(target)
+                        .then((r) => {
+                          if (r.ok) {
+                            const nextModel = r.normalizedModel ?? target;
+                            void onSave({ ...settings, model: nextModel });
+                            setCustomModelInput("");
+                            setInstallMsg(`Ready! Active model set to ${nextModel}`);
+                            void window.thirdEye?.inspectHardware().then(setHw);
+                          } else {
+                            setInstallMsg(r.error ?? "Run manually:");
+                            if (r.manualCommand) setManualCmds([r.manualCommand]);
+                          }
+                        })
+                        .finally(() => setPullingModel(null));
+                    }}
+                  >
+                    {pullingModel === customModelInput.trim() && customModelInput.trim()
+                      ? "Pulling..."
+                      : "Pull & Use"}
+                  </button>
+                </div>
+              </div>
             </div>
           ) : (
             <div style={{ fontSize: 13, color: "#a1a1aa", marginTop: 8 }}>Scanning specs...</div>
@@ -485,6 +637,10 @@ export function SettingsView({
             <Sparkles size={17} color="#a78bfa" />
             <span>AI Provider &amp; Live Mode</span>
           </div>
+          <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 6 }}>
+            Pick a single provider to use <strong>only</strong> that model/CLI, or choose{" "}
+            <strong>Auto Mode</strong> to try Cloud APIs first and automatically fall back to your local model.
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
             <label style={labelStyle}>
               Provider
@@ -495,13 +651,14 @@ export function SettingsView({
                 }
                 style={inputStyle}
               >
-                <option value="auto">Auto Mode (Smart Fallback)</option>
-                <option value="ollama">Ollama (100% Local &amp; Free)</option>
-                <option value="gemini">Google Gemini</option>
-                <option value="claude">Anthropic Claude</option>
-                <option value="openai">OpenAI / Codex</option>
-                <option value="claude-cli">Claude Code CLI</option>
-                <option value="codex-cli">Codex CLI</option>
+                <option value="auto">Auto Mode (Cloud First → Local Fallback)</option>
+                <option value="gemini">Google Gemini (Only)</option>
+                <option value="claude">Anthropic Claude (Only)</option>
+                <option value="openai">OpenAI / Codex (Only)</option>
+                <option value="gemini-cli">Gemini CLI (Only)</option>
+                <option value="claude-cli">Claude Code CLI (Only)</option>
+                <option value="codex-cli">Codex CLI (Only)</option>
+                <option value="ollama">Local Ollama / Hugging Face (Only)</option>
               </select>
             </label>
             <label style={labelStyle}>
@@ -515,10 +672,12 @@ export function SettingsView({
                   new Set([
                     settings.model,
                     ...(hw?.installedModels ?? []),
+                    ...(hw?.catalog ?? []).map((c) => c.id),
+                    "gemini-2.5-flash",
+                    "gemini-2.5-pro",
                     "gemma3:4b",
                     "gemma3:12b",
                     "qwen2.5-coder:3b",
-                    "qwen2.5vl:3b",
                   ])
                 )
                   .filter(Boolean)

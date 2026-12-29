@@ -14,13 +14,8 @@ export class AutoModeRouter {
 
   private getOrderedIds(preferred: ProviderId): Exclude<ProviderId, "auto">[] {
     return preferred === "auto"
-      ? ["gemini", "claude", "openai", "ollama", "claude-cli", "codex-cli"]
-      : [
-          preferred,
-          ...(["ollama", "gemini", "claude", "openai"] as const).filter(
-            (id) => id !== preferred
-          ),
-        ];
+      ? ["gemini", "claude", "openai", "ollama", "claude-cli", "codex-cli", "gemini-cli"]
+      : [preferred];
   }
 
   async resolveOrder(preferred: ProviderId): Promise<ProviderAdapter[]> {
@@ -58,7 +53,9 @@ export class AutoModeRouter {
 
     if (!anyAvailable) {
       throw new Error(
-        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+        preferred === "auto"
+          ? "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+          : `Selected provider '${preferred}' is not available or configured. Check Settings.`
       );
     }
 
@@ -96,7 +93,9 @@ export class AutoModeRouter {
 
     if (!anyAvailable) {
       throw new Error(
-        "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+        preferred === "auto"
+          ? "No AI providers are available. Configure Ollama locally or add an API key in Settings."
+          : `Selected provider '${preferred}' is not available or configured. Check Settings.`
       );
     }
 

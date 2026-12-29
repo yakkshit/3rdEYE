@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   AppSettings,
+  CatalogModel,
   HardwareSpec,
   OllamaModelRecommendation,
   UpdateState,
@@ -9,6 +10,7 @@ import type {
 export interface HardwareInspectResult {
   spec: HardwareSpec;
   recommendation: OllamaModelRecommendation;
+  catalog: CatalogModel[];
   ollamaInstalled: boolean;
   ollamaRunning: boolean;
   installedModels: string[];
@@ -76,6 +78,7 @@ const api = {
   }> => ipcRenderer.invoke("ollama:install"),
   pullOllamaModel: (modelName: string): Promise<{
     ok: boolean;
+    normalizedModel?: string;
     manualCommand?: string;
     error?: string;
   }> => ipcRenderer.invoke("ollama:pull", modelName),
