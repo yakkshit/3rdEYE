@@ -150,7 +150,6 @@ function createHudWindow(): void {
     x: width - hudWidth - 16,
     y: Math.round((height - hudHeight) / 2),
     title: "",
-    type: process.platform === "darwin" ? "panel" : undefined,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -165,16 +164,21 @@ function createHudWindow(): void {
     },
   });
 
-  if (process.platform === "darwin") {
-    hudWindow.setWindowButtonVisibility(false);
-    hudWindow.setHiddenInMissionControl(true);
-  }
-  // Apply OS-level screen-share & AirPlay/HDMI capture protection
-  hudWindow.setContentProtection(true);
+  const enforceStealth = () => {
+    if (!hudWindow || hudWindow.isDestroyed()) return;
+    hudWindow.setContentProtection(true);
+    if (process.platform === "darwin") {
+      hudWindow.setWindowButtonVisibility(false);
+      hudWindow.setHiddenInMissionControl(true);
+    }
+    hudWindow.setAlwaysOnTop(true, "screen-saver", 1);
+    hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  };
+  enforceStealth();
+  hudWindow.once("ready-to-show", enforceStealth);
+  hudWindow.on("show", enforceStealth);
   // Click-through: mouse stays on the real-time screen underneath
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
-  hudWindow.setAlwaysOnTop(true, "screen-saver", 1);
-  hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   hudWindow.setOpacity(Math.min(1, Math.max(0.1, settings.hudOpacity)));
 
   const keepHudOnPrimary = () => {
