@@ -173,6 +173,7 @@ function createHudWindow(): void {
   hudWindow.setContentProtection(true);
   // Click-through: mouse stays on the real-time screen underneath
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
+  hudWindow.setAlwaysOnTop(true, "screen-saver", 1);
   hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   hudWindow.setOpacity(Math.min(1, Math.max(0.1, settings.hudOpacity)));
 
@@ -771,10 +772,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle("whisper:install", async () => {
     const modelDir = path.join(os.homedir(), ".cache", "whisper");
-    const modelPath = path.join(modelDir, "ggml-tiny.en.bin");
+    const modelPath = path.join(modelDir, "ggml-tiny.bin");
     const manualCommands = [
       "brew install whisper-cpp",
-      `mkdir -p "${modelDir}" && curl -L -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin`,
+      `mkdir -p "${modelDir}" && curl -L -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin`,
     ];
     if (process.platform !== "darwin") {
       return {

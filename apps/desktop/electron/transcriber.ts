@@ -8,7 +8,7 @@ import type { AppSettings } from "@3rdeye/shared";
 const execFileAsync = promisify(execFile);
 
 const NOISE_ONLY_RE =
-  /^\s*(\[?(blank_audio|silence|music|applause|laughter|inaudible|noise)\]?|\.+)\s*$/i;
+  /^\s*(\[[^\]]*\]|\([^)]*\)|\.+|you\.?|yeah\.?|thank you( for watching)?\.?|thanks( for watching)?\.?|subscribe\.?|bye\.?)\s*$/i;
 
 const EXTRA_PATH = [
   process.env.PATH ?? "",
@@ -94,23 +94,37 @@ async function tryLocalWhisper(
   try {
     fs.writeFileSync(tmpWav, Buffer.from(wavBase64, "base64"));
 
-    // Try whisper-cli (whisper.cpp) first — fastest on Apple Silicon / CPU
-    const modelPaths = [
-      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+    // Prefer multilingual Whisper models first (English + all other languages), then .en fallbacks
+    const multilingualModels = [
+      path.join(os.homedir(), ".cache", "whisper", "ggml-small.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.bin",
+    ];
+    const englishModels = [
       path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
       "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
     ];
-    const existingModel = modelPaths.find((p) => fs.existsSync(p));
+    const multiModel = multilingualModels.find((p) => fs.existsSync(p));
+    const existingModel = multiModel ?? englishModels.find((p) => fs.existsSync(p));
     if (existingModel) {
       try {
-        const { stdout } = await execFileAsync(
-          "whisper-cli",
-          ["-m", existingModel, "-f", tmpWav, "-nt", "-np"],
-          {
-            timeout: 4500,
-            env: { ...process.env, PATH: EXTRA_PATH },
-          }
-        );
+        const args = [
+          "-m",
+          existingModel,
+          "-f",
+          tmpWav,
+          "-nt",
+          "-np",
+          "--no-speech-thold",
+          "0.65",
+          ...(multiModel ? ["-l", "auto"] : []),
+        ];
+        const { stdout } = await execFileAsync("whisper-cli", args, {
+          timeout: 5500,
+          env: { ...process.env, PATH: EXTRA_PATH },
+        });
         return { found: true, text: stdout };
       } catch {
         // try next whisper binary
@@ -122,7 +136,7 @@ async function tryLocalWhisper(
       try {
         const { stdout } = await execFileAsync(
           bin,
-          [tmpWav, "--model", "tiny.en", "--output_format", "txt"],
+          [tmpWav, "--model", "tiny", "--output_format", "txt"],
           {
             timeout: 5500,
             env: { ...process.env, PATH: EXTRA_PATH },
@@ -152,7 +166,6 @@ async function tryOpenAiWhisper(wavBase64: string, apiKey: string): Promise<stri
     const form = new FormData();
     form.append("file", new Blob([buf], { type: "audio/wav" }), "audio.wav");
     form.append("model", "whisper-1");
-    form.append("language", "en");
 
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",

@@ -323,11 +323,23 @@ export class LiveContextEngine {
       );
 
       let webContext = "";
-      const searchSeed = (this.latestUtterance || transcriptWindow || screenOcr.slice(0, 200)).trim();
+      const rawSearchSeed = (
+        this.latestUtterance ||
+        transcriptWindow ||
+        screenOcr.slice(0, 200)
+      ).trim();
+      const explicitSearchCmd =
+        /duck\s*duck\s*go|duckduckgo|search\s+(the\s+)?web|look\s+(it\s+)?up|search\s+online|check\s+online/i.test(
+          rawSearchSeed
+        );
+      const searchSeed = rawSearchSeed
+        .replace(/^(please\s+)?(duck\s*duck\s*go|duckduckgo|search\s+(the\s+)?web|look\s+(it\s+)?up|search\s+online|check\s+online)\s*/i, "")
+        .trim() || screenOcr.slice(0, 180).trim();
       const shouldSearchWeb =
         settings.webSearchEnabled &&
-        searchSeed.length >= 12 &&
-        (settings.mode === "general" ||
+        searchSeed.length >= 6 &&
+        (explicitSearchCmd ||
+          settings.mode === "general" ||
           /latest|2025|2026|version|api|rate limit|benchmark|compare|vs\b|architecture|system design|how does|what is|explain|difference between|cap theorem|consistent hashing|kafka|redis|postgres|react|next\.js|kubernetes/i.test(
             searchSeed
           ));
