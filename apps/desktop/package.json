@@ -1,6 +1,6 @@
 {
   "name": "@3rdeye/desktop",
-  "version": "0.2.48",
+  "version": "0.2.49",
   "private": true,
   "description": "3rdeye capture-protected transparent AI & Duo HUD",
   "main": "dist-electron/main.js",
