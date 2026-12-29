@@ -91,11 +91,12 @@ export class OllamaAdapter implements ProviderAdapter {
       installed[0]!;
 
     const prompt = buildPrompt(input);
-    const hasOcrText = input.prompt.includes("Extracted Screen Text:");
-    const resolvedVision = resolveInstalled(this.visionModel) ?? visionInstalled;
-    const useImage = Boolean(
-      input.screenshotBase64 && !hasOcrText && resolvedVision
-    );
+    const visionPattern = /vision|llava|moondream|vl|gemma3/i;
+    const textSupportsVision = visionPattern.test(textFallback);
+    const resolvedVision = textSupportsVision
+      ? textFallback
+      : (resolveInstalled(this.visionModel) ?? visionInstalled);
+    const useImage = Boolean(input.screenshotBase64 && resolvedVision);
     let activeModel = useImage && resolvedVision ? resolvedVision : textFallback;
     const shouldStream = Boolean(onChunk);
 
@@ -244,6 +245,10 @@ export class GeminiAdapter implements ProviderAdapter {
               ...(input.systemPrompt
                 ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
                 : {}),
+              generationConfig: {
+                maxOutputTokens: 900,
+                temperature: 0.25,
+              },
               contents: [{ parts }],
             }),
           });

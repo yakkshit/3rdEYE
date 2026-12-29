@@ -39,8 +39,9 @@ interface ConversationTurn {
 }
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
-const AUTO_POLL_MS = 1600;
+const AUTO_POLL_MS = 2000;
 const MIN_AUTO_COOLDOWN_MS = 2500;
+const AUTO_SCREEN_COOLDOWN_MS = 4500;
 
 export class LiveContextEngine {
   private timer: NodeJS.Timeout | null = null;
@@ -49,6 +50,7 @@ export class LiveContextEngine {
   private solving = false;
   private pendingVoiceSolve = false;
   private transcribing = false;
+  private pendingAudioChunk: string | null = null;
   private lastSolvedTranscript = "";
   private latestUtterance = "";
   private transcript: TranscriptEntry[] = [];
@@ -117,9 +119,12 @@ export class LiveContextEngine {
   }
 
   async processAudioChunk(wavBase64: string): Promise<void> {
-    if (this.transcribing) return;
     const settings = this.getSettings();
     if (settings.frozen || !settings.liveModeEnabled) return;
+    if (this.transcribing) {
+      this.pendingAudioChunk = wavBase64;
+      return;
+    }
 
     this.transcribing = true;
     this.onStatus("Transcribing audio...");
@@ -138,6 +143,11 @@ export class LiveContextEngine {
       );
     } finally {
       this.transcribing = false;
+      const queued = this.pendingAudioChunk;
+      this.pendingAudioChunk = null;
+      if (queued) {
+        void this.processAudioChunk(queued);
+      }
     }
   }
 
@@ -153,9 +163,11 @@ export class LiveContextEngine {
     return this.transcript.map((e) => e.text).join(" ");
   }
 
-  async captureScreenBase64(): Promise<{ base64: string; hash: string } | null> {
+  async captureScreenBase64(
+    forceFresh = false
+  ): Promise<{ base64: string; hash: string } | null> {
     const now = Date.now();
-    if (this.latestFrameBase64 && now - this.lastCaptureAt < 1200) {
+    if (!forceFresh && this.latestFrameBase64 && now - this.lastCaptureAt < 1200) {
       return { base64: this.latestFrameBase64, hash: this.lastFrameHash };
     }
 
@@ -187,7 +199,11 @@ export class LiveContextEngine {
       return null;
     }
 
-    const jpeg = img.toJPEG(65);
+    if (img.getSize().width > 1280) {
+      img = img.resize({ width: 1280 });
+    }
+
+    const jpeg = img.toJPEG(62);
     if (jpeg.length === 0) return null;
 
     const base64 = jpeg.toString("base64");
@@ -204,10 +220,18 @@ export class LiveContextEngine {
     if (settings.frozen || !settings.liveModeEnabled || this.solving) return;
     if (settings.mode !== "interview" && settings.mode !== "duo") return;
 
-    // Keep latest screen frame warm in memory without spamming duplicate AI solves.
-    // AI solves are triggered on Enter (manual) or new spoken audio context (voice).
     try {
-      await this.captureScreenBase64();
+      const frame = await this.captureScreenBase64(true);
+      if (!frame) return;
+      const now = Date.now();
+      if (
+        frame.hash !== this.lastFrameHash &&
+        now - this.lastAutoSolveAt >= AUTO_SCREEN_COOLDOWN_MS
+      ) {
+        this.lastFrameHash = frame.hash;
+        this.lastAutoSolveAt = now;
+        void this.solve("auto-screen", frame.base64);
+      }
     } catch {
       // Keep background capture resilient; errors surface on manual solve
     }
@@ -248,8 +272,13 @@ export class LiveContextEngine {
         await this.ensureOllama();
       }
 
-      const screenshotBase64 =
-        preCapturedBase64 ?? (await this.captureScreenBase64())?.base64;
+      const freshFrame = preCapturedBase64
+        ? null
+        : await this.captureScreenBase64(true);
+      const screenshotBase64 = preCapturedBase64 ?? freshFrame?.base64;
+      if (freshFrame?.hash) {
+        this.lastFrameHash = freshFrame.hash;
+      }
 
       const needsOcrNow =
         Boolean(screenshotBase64) &&
@@ -269,14 +298,14 @@ export class LiveContextEngine {
       const transcriptWindow = this.getTranscriptWindow().slice(-450);
       const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const recentTurns = this.conversationHistory
-        .slice(-2)
-        .map((t) => `${t.role === "question" ? "Q" : "A"}: ${t.text.slice(0, 220)}`)
+        .slice(-4)
+        .map((t) => `${t.role === "question" ? "Q" : "A"}: ${t.text.slice(0, 260)}`)
         .join("\n");
 
       const basePrompt =
         trigger === "voice" && transcriptWindow
-          ? `Spoken Audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nCombine BOTH this spoken audio and the screen content below. Give a crisp 1-sentence answer to say aloud, then clean optimal code (if coding) + complexity.`
-          : "Combine BOTH the spoken audio context (if any) and the coding problem/question on screen below. Give a crisp 1-sentence approach to say aloud, then clean optimal code + complexity.";
+          ? `Latest spoken audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nUse BOTH the spoken question and the current screen image/text to help the candidate right now.`
+          : "Analyze the current screen image/text together with any spoken audio context and help the candidate answer or solve what is shown right now.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
@@ -293,7 +322,7 @@ export class LiveContextEngine {
       const systemPrompt =
         settings.mode === "general"
           ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
-          : "You are 3rdeye, an elite real-time technical interview copilot helping the candidate crack the interview. NEVER critique the candidate's tone, engagement, or behavior. Structure every response cleanly:\n1. **Say aloud:** 1–2 natural sentences the candidate can speak immediately.\n2. **Optimal Solution:** Clean, bug-free, optimal code (or structured architecture points if non-coding).\n3. **Complexity & Edge Cases:** Plain backtick complexity like `O(n)` / `O(1)` (NEVER use LaTeX `$`) plus 2 key edge cases.";
+          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen and audio:\n- **Coding / Debugging:** Brief spoken intuition + clean, bug-free optimal code + `O(...)` complexity & key edge cases.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER force a rigid template when it doesn't fit, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
 
       const emitChunk = (chunk: {
         text: string;

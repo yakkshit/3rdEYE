@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.33] - 2026-12-29
+### Fixed
+- **Live Image Context & Auto-Screen Refresh:** Fixed `OllamaAdapter` dropping screenshots whenever OCR text existed (`gemma3:4b` now always receives the live image), fixed `Cmd+Opt+Return` (`solve("manual")`) reusing a cached frame instead of capturing a fresh screenshot, and restored `tick()` auto-solve when the screen actually changes (without re-solving unchanged frames).
+- **Cloud Token Optimization:** Resized captured screenshots to `<= 1280px` JPEG (`62` quality) and added `generationConfig` (`maxOutputTokens: 900`, `temperature: 0.25`) to Gemini for fast, token-efficient responses.
+- **Whisper Audio Queueing:** Queued overlapping audio chunks in `processAudioChunk` so back-to-back interviewer speech is never dropped.
+- **Adaptive Interview Copilot:** Replaced the rigid 1/2/3 response template with context-adaptive guidance across Coding, System Design, Behavioral (STAR), and Conceptual/Follow-up interviews while sharing conversation history across all models.
+
 ## [0.2.32] - 2026-12-29
 ### Added
 - **PC-Spec Model Library (Ollama + Hugging Face):** Settings now shows open models matched to your PC's RAM (`gemma3`, `qwen2.5-coder`, `DeepSeek-R1` GGUFs) with one-click **Pull & Use**, plus a custom input accepting any Ollama tag or Hugging Face URL (`https://huggingface.co/...` auto-normalized to `hf.co/...`).
