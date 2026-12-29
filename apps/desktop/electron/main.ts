@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   provider: "auto",
   model: "gemma3:4b",
   liveModeEnabled: true,
+  webSearchEnabled: true,
   frozen: false,
   hudOpacity: 0.28,
   autoUpdate: true,
@@ -884,6 +885,21 @@ function registerIpcHandlers(): void {
     });
 
     return results;
+  });
+
+  ipcMain.handle("system:get-debug-log", async () => {
+    const logPath = path.join(os.homedir(), ".3rdeye", "live-debug.log");
+    try {
+      const content = fs.existsSync(logPath)
+        ? fs.readFileSync(logPath, "utf-8").split("\n").slice(-80).join("\n")
+        : "No live events logged yet. Start an interview or press Cmd+Opt+Return.";
+      return { path: logPath, content };
+    } catch (err) {
+      return {
+        path: logPath,
+        content: err instanceof Error ? err.message : "Unable to read log file",
+      };
+    }
   });
 
   ipcMain.handle("updater:get-state", () => updateState);

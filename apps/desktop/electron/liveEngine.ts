@@ -12,6 +12,7 @@ import {
   GeminiAdapter,
   OllamaAdapter,
   OpenAIAdapter,
+  searchWebForContext,
 } from "@3rdeye/ai-core";
 import type { AppSettings } from "@3rdeye/shared";
 import { transcribeAudioChunk } from "./transcriber";
@@ -97,6 +98,7 @@ export class LiveContextEngine {
       (entry) => now - entry.timestamp <= TRANSCRIPT_WINDOW_MS
     );
     this.onTranscript?.(clean);
+    appendDebugLog("whisper_transcript", clean);
 
     const settings = this.getSettings();
     const wordCount = clean.split(/\s+/).length;
@@ -306,6 +308,32 @@ export class LiveContextEngine {
         );
       const transcriptWindow = this.getTranscriptWindow().slice(-450);
       const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const solveStartedAt = Date.now();
+      appendDebugLog(
+        "solve_start",
+        `trigger=${trigger} provider=${settings.provider} model=${settings.model} hash=${freshFrame?.hash ?? "pre"} sameScreen=${sameScreenRetry} hasErr=${hasErrorOnScreen} transcript="${transcriptWindow.slice(-120)}"`
+      );
+
+      let webContext = "";
+      const searchSeed = (this.latestUtterance || transcriptWindow || screenOcr.slice(0, 200)).trim();
+      const shouldSearchWeb =
+        settings.webSearchEnabled &&
+        searchSeed.length >= 12 &&
+        (settings.mode === "general" ||
+          /latest|2025|2026|version|api|rate limit|benchmark|compare|vs\b|architecture|system design|how does|what is|explain|difference between|cap theorem|consistent hashing|kafka|redis|postgres|react|next\.js|kubernetes/i.test(
+            searchSeed
+          ));
+      if (shouldSearchWeb) {
+        const searchRes = await searchWebForContext(searchSeed, {
+          tavilyKey: settings.apiKeys.tavily,
+          firecrawlKey: settings.apiKeys.firecrawl,
+        });
+        if (searchRes) {
+          webContext = `Verified Web Search Context (${searchRes.provider}):\n${searchRes.summary}`;
+          appendDebugLog("web_search", `provider=${searchRes.provider} query="${searchSeed.slice(0, 80)}"`);
+        }
+      }
+
       const recentTurns =
         hasErrorOnScreen || sameScreenRetry
           ? ""
@@ -328,8 +356,13 @@ export class LiveContextEngine {
         if (recentTurns) {
           parts.push(`Prior:\n${recentTurns}`);
         }
+        if (webContext) {
+          parts.push(webContext);
+        }
         if (ocr.trim()) {
-          parts.push(`Extracted Screen Text:\n${ocr.trim().slice(0, 1600)}`);
+          parts.push(
+            `Extracted Screen Text (OCR hint only — ALWAYS trust the screenshot image for exact operators like == vs =, !=, and indentation):\n${ocr.trim().slice(0, 1600)}`
+          );
         }
         return parts.join("\n\n");
       };
@@ -337,8 +370,8 @@ export class LiveContextEngine {
       const router = this.buildRouter(settings);
       const systemPrompt =
         settings.mode === "general"
-          ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
-          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen and audio:\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code + `O(...)` complexity.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
+          ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Trust the screenshot image over OCR for exact syntax (`==` vs `=`). Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
+          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen, audio, and any Verified Web Search Context:\n- **Image Ground Truth:** ALWAYS read the attached screenshot image for exact code syntax (`==` vs `=`, `!=`, operators, indentation) rather than trusting fuzzy OCR.\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code + `O(...)` complexity.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
 
       const emitChunk = (chunk: {
         text: string;
@@ -421,9 +454,16 @@ export class LiveContextEngine {
         timestamp: Date.now(),
         done: true,
       });
+      appendDebugLog(
+        "solve_done",
+        `provider=${res.providerUsed} model=${res.modelUsed} ms=${Date.now() - solveStartedAt} preview="${res.text.replace(/\s+/g, " ").slice(0, 140)}"`
+      );
     } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to generate response.";
+      appendDebugLog("solve_error", msg);
       this.onStatus(
-        err instanceof Error ? `AI Error: ${err.message}` : "Failed to generate response."
+        err instanceof Error ? `AI Error: ${msg}` : "Failed to generate response."
       );
     } finally {
       clearTimeout(watchdog);
@@ -470,6 +510,22 @@ export class LiveContextEngine {
     router.register(new CliAdapter("codex-cli"));
     router.register(new CliAdapter("gemini-cli"));
     return router;
+  }
+}
+
+function appendDebugLog(event: string, detail: string): void {
+  try {
+    const dir = path.join(os.homedir(), ".3rdeye");
+    fs.mkdirSync(dir, { recursive: true });
+    const logPath = path.join(dir, "live-debug.log");
+    if (fs.existsSync(logPath) && fs.statSync(logPath).size > 512 * 1024) {
+      const tail = fs.readFileSync(logPath, "utf-8").slice(-128 * 1024);
+      fs.writeFileSync(logPath, tail);
+    }
+    const line = `[${new Date().toISOString()}] [${event}] ${detail}\n`;
+    fs.appendFileSync(logPath, line);
+  } catch {
+    // ignore debug log errors
   }
 }
 

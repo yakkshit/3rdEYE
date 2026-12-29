@@ -83,6 +83,7 @@ export interface AppSettings {
   provider: ProviderId;
   model: string;
   liveModeEnabled: boolean;
+  webSearchEnabled: boolean;
   frozen: boolean;
   hudOpacity: number;
   autoUpdate: boolean;
@@ -100,5 +101,7 @@ export interface AppSettings {
     openai?: string;
     openaiBackup?: string;
     openaiBackup2?: string;
+    tavily?: string;
+    firecrawl?: string;
   };
 }
