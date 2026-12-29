@@ -707,6 +707,109 @@ export function SettingsView({
                       : "Pull & Use"}
                   </button>
                 </div>
+
+                {/* Whisper Voice Models (Upgrade / Remove Old Versions) */}
+                <div
+                  style={{
+                    marginTop: 8,
+                    paddingTop: 10,
+                    borderTop: "1px solid #27272a",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "#e4e4e7" }}>
+                    Local Whisper Voice Models (Install / Upgrade / Remove Old)
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {[
+                      { file: "ggml-tiny.bin", label: "Tiny Multi-lang (75 MB)" },
+                      { file: "ggml-tiny.en.bin", label: "Tiny English (75 MB)" },
+                      { file: "ggml-base.bin", label: "Base Multi-lang (148 MB)" },
+                      { file: "ggml-small.bin", label: "Small High-Acc (488 MB)" },
+                    ].map((wm) => {
+                      const installed = (hw.whisperModels ?? []).includes(wm.file);
+                      const isActive = hw.activeWhisperModel === wm.file;
+                      return (
+                        <div
+                          key={wm.file}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "5px 9px",
+                            borderRadius: 8,
+                            fontSize: 11,
+                            background: isActive ? "rgba(16,185,129,0.12)" : "rgba(0,0,0,0.25)",
+                            border: isActive ? "1px solid rgba(16,185,129,0.4)" : "1px solid #27272a",
+                          }}
+                        >
+                          <span style={{ color: installed ? "#e4e4e7" : "#a1a1aa" }}>
+                            {wm.label} {isActive ? "• Active" : ""}
+                          </span>
+                          {installed ? (
+                            <button
+                              style={{
+                                background: "rgba(248,113,113,0.16)",
+                                color: "#fca5a5",
+                                border: "1px solid rgba(248,113,113,0.3)",
+                                borderRadius: 6,
+                                padding: "2px 6px",
+                                fontSize: 10,
+                                cursor: "pointer",
+                              }}
+                              onClick={() => {
+                                setInstallMsg(`Removing ${wm.file}...`);
+                                void window.thirdEye
+                                  ?.removeWhisperModel(wm.file)
+                                  .then((r) => {
+                                    if (r.ok) {
+                                      setInstallMsg(`Removed ${wm.file} cleanly.`);
+                                      void window.thirdEye?.inspectHardware().then(setHw);
+                                    } else {
+                                      setInstallMsg(r.error ?? "Failed to remove");
+                                    }
+                                  });
+                              }}
+                            >
+                              Remove
+                            </button>
+                          ) : (
+                            <button
+                              style={{
+                                background: "rgba(56,189,248,0.16)",
+                                color: "#7dd3fc",
+                                border: "1px solid rgba(56,189,248,0.35)",
+                                borderRadius: 6,
+                                padding: "2px 6px",
+                                fontSize: 10,
+                                cursor: "pointer",
+                              }}
+                              onClick={() => {
+                                setInstallMsg(`Downloading ${wm.label}...`);
+                                setManualCmds([]);
+                                void window.thirdEye
+                                  ?.installWhisper(wm.file)
+                                  .then((r) => {
+                                    if (r.ok) {
+                                      setInstallMsg(`Installed ${wm.file} and ready!`);
+                                      void window.thirdEye?.inspectHardware().then(setHw);
+                                    } else {
+                                      setInstallMsg(r.error ?? "Run manually:");
+                                      if (r.manualCommands) setManualCmds(r.manualCommands);
+                                    }
+                                  });
+                              }}
+                            >
+                              Install
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
