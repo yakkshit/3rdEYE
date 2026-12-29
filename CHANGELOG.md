@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.44] - 2026-12-29
+### Added
+- **Token-Saver Context Buffer (`autoSolveEnabled: false` default):** Silently buffers live Whisper audio transcripts + screen context to memory & `~/.3rdeye/context-buffer.json` with **0 AI tokens spent in the background**, sending the full saved context only when you press `Cmd+Opt+Return` (or `Cmd+Opt+A`). Optional toggle in Settings for hands-free auto-responding.
+
 ## [0.2.43] - 2026-12-29
 ### Fixed
 - **No More Non-Stop AI Loops:** Added an 8.5s post-response quiet window (`POST_RESPONSE_COOLDOWN_MS`) measured after each response completes so the HUD doesn't immediately spam a new answer while you read.

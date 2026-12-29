@@ -93,6 +93,7 @@ export interface AppSettings {
   ollamaBackupUrl?: string;
   whisperLanguage?: "en" | "auto";
   liveModeEnabled: boolean;
+  autoSolveEnabled?: boolean;
   webSearchEnabled: boolean;
   frozen: boolean;
   hudOpacity: number;

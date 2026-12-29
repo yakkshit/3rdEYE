@@ -257,9 +257,11 @@ export function HudView({ settings }: { settings: AppSettings }) {
                   : activityPhase === "responding"
                     ? "Responding..."
                     : settings.liveModeEnabled
-                      ? listening
-                        ? "Autonomous • Listening"
-                        : "Autonomous"
+                      ? settings.autoSolveEnabled
+                        ? listening
+                          ? "Autonomous • Listening"
+                          : "Autonomous"
+                        : "Context Saved • ⌘⌥↵ to Solve"
                       : "Manual"}{" "}
             • {settings.provider === "auto" ? "auto" : `${settings.provider} (${settings.model})`}
           </span>

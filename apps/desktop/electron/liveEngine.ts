@@ -111,12 +111,14 @@ export class LiveContextEngine {
     );
     this.onTranscript?.(clean);
     appendDebugLog("whisper_transcript", clean);
+    saveContextBuffer(this.transcript, this.lastFrameHash);
 
     const settings = this.getSettings();
     const wordCount = clean.split(/\s+/).length;
     const fullWindow = this.getTranscriptWindow();
     if (
       settings.liveModeEnabled &&
+      settings.autoSolveEnabled === true &&
       !settings.frozen &&
       (settings.mode === "interview" || settings.mode === "duo") &&
       (clean.endsWith("?") || wordCount >= 4) &&
@@ -242,6 +244,7 @@ export class LiveContextEngine {
       if (!frame) return;
       const now = Date.now();
       if (
+        settings.autoSolveEnabled === true &&
         frame.hash !== this.lastFrameHash &&
         now - this.lastAutoSolveAt >= POST_RESPONSE_COOLDOWN_MS &&
         now - this.lastSolveCompletedAt >= POST_RESPONSE_COOLDOWN_MS
@@ -559,6 +562,30 @@ export class LiveContextEngine {
     router.register(new CliAdapter("codex-cli"));
     router.register(new CliAdapter("gemini-cli"));
     return router;
+  }
+}
+
+function saveContextBuffer(
+  transcript: TranscriptEntry[],
+  frameHash: string
+): void {
+  try {
+    const dir = path.join(os.homedir(), ".3rdeye");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "context-buffer.json"),
+      JSON.stringify(
+        {
+          updatedAt: new Date().toISOString(),
+          frameHash,
+          transcript: transcript.slice(-20),
+        },
+        null,
+        2
+      )
+    );
+  } catch {
+    // ignore buffer write errors
   }
 }
 
