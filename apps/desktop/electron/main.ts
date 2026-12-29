@@ -1031,8 +1031,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle("live:solve-now", () => liveEngine?.solve("manual"));
   ipcMain.handle("live:ask-audio", () => liveEngine?.solve("voice"));
 
-  ipcMain.handle("friend:start", () =>
-    friendServer?.start(settings.tunnelProvider)
+  ipcMain.handle(
+    "friend:start",
+    (_e, tunnelProvider?: AppSettings["tunnelProvider"]) =>
+      friendServer?.start(tunnelProvider ?? settings.tunnelProvider)
   );
   ipcMain.handle("friend:stop", () => friendServer?.stop());
   ipcMain.handle("friend:state", () => friendServer?.getState());

@@ -153,7 +153,8 @@ const api = {
     return () => ipcRenderer.removeListener("live:status", handler);
   },
 
-  startFriendShare: () => ipcRenderer.invoke("friend:start"),
+  startFriendShare: (tunnelProvider?: string) =>
+    ipcRenderer.invoke("friend:start", tunnelProvider),
   stopFriendShare: () => ipcRenderer.invoke("friend:stop"),
   getFriendShareState: () => ipcRenderer.invoke("friend:state"),
   onFriendStateUpdated: (

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.49] - 2026-12-29
+### Improved
+- **Live Tunnel Provider Switching:** Selecting `localhost.run`, `cloudflared`, `ngrok`, or `Local Host / Same Wi-Fi Only` in Settings now passes the chosen provider directly to Friend Share (zero save race condition) and automatically restarts active sharing with the new provider. Added `ngrok` exit/auth failure reporting.
+
 ## [0.2.48] - 2026-12-29
 ### Fixed
 - **Friend Mode & Duo Public URL:** Switched default public tunnel to `localhost.run` (`*.lhr.life`, zero extra install) and fixed `startLocalhostRun` to ignore the `admin.localhost.run` banner URL. Added DNS verification to `cloudflared` quick tunnels so dead `trycloudflare.com` URLs automatically fall back to `localhost.run`, plus a **Public Tunnel Provider** selector in Settings.

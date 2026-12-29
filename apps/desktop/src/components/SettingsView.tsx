@@ -1295,12 +1295,18 @@ export function SettingsView({
               <span>Public Tunnel Provider</span>
               <select
                 value={settings.tunnelProvider}
-                onChange={(e) =>
-                  void onSave({
+                onChange={async (e) => {
+                  const nextProvider = e.target.value as AppSettings["tunnelProvider"];
+                  await onSave({
                     ...settings,
-                    tunnelProvider: e.target.value as AppSettings["tunnelProvider"],
-                  })
-                }
+                    tunnelProvider: nextProvider,
+                  });
+                  if (friendState.active) {
+                    await window.thirdEye?.stopFriendShare();
+                    const nextState = await window.thirdEye?.startFriendShare(nextProvider);
+                    if (nextState) setFriendState(nextState);
+                  }
+                }}
                 style={{
                   padding: "7px 10px",
                   borderRadius: 8,
@@ -1310,10 +1316,10 @@ export function SettingsView({
                   fontSize: 12,
                 }}
               >
-                <option value="localhost.run">localhost.run (*.lhr.life — Recommended, No Install)</option>
-                <option value="cloudflared">Cloudflare Quick Tunnel (auto-fallback to localhost.run)</option>
-                <option value="ngrok">ngrok (requires ngrok CLI)</option>
-                <option value="lan-only">Same Wi-Fi Only (LAN)</option>
+                <option value="localhost.run">localhost.run (*.lhr.life — Free, No Install)</option>
+                <option value="cloudflared">Cloudflare Quick Tunnel (trycloudflare.com + auto-fallback)</option>
+                <option value="ngrok">ngrok (Requires ngrok CLI)</option>
+                <option value="lan-only">Local Host / Same Wi-Fi Only (LAN URL)</option>
               </select>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#d4d4d8" }}>
@@ -1334,10 +1340,12 @@ export function SettingsView({
                 <button
                   style={primaryBtnStyle}
                   onClick={() =>
-                    void window.thirdEye?.startFriendShare().then(setFriendState)
+                    void window.thirdEye
+                      ?.startFriendShare(settings.tunnelProvider)
+                      .then(setFriendState)
                   }
                 >
-                  Start Friend Share (LAN + Tunnel)
+                  Start Friend Share ({settings.tunnelProvider === "lan-only" ? "Local LAN" : `LAN + ${settings.tunnelProvider}`})
                 </button>
               ) : (
                 <button
@@ -1373,9 +1381,11 @@ export function SettingsView({
                 </button>
               </div>
             ) : (
-              friendState.active && (
+              friendState.active && !friendState.error && (
                 <div style={{ fontSize: 12, color: "#a1a1aa" }}>
-                  Generating free public URL (cloudflared / localhost.run)...
+                  {settings.tunnelProvider === "lan-only"
+                    ? "Local Host / Same Wi-Fi mode active (public tunnel disabled)."
+                    : `Generating free public URL via ${settings.tunnelProvider}...`}
                 </div>
               )
             )}

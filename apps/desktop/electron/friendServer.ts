@@ -225,31 +225,43 @@ export class FriendShareServer {
       const proc = spawn(
         "ngrok",
         ["http", String(this.port), "--log", "stdout"],
-        { env: { ...process.env, PATH: extraPath } }
+        {
+          env: { ...process.env, PATH: extraPath },
+          stdio: ["ignore", "pipe", "pipe"],
+        }
       );
       this.tunnelProc = proc;
+      let published = false;
 
       const onData = (chunk: Buffer) => {
+        if (this.tunnelProc !== proc || !this.server) return;
         const text = chunk.toString();
         const match = text.match(/url=(https:\/\/[^\s]+)/i);
         if (match?.[1]) {
+          published = true;
           this.state = {
             ...this.state,
             publicUrl: `${match[1]}/?token=${this.token}`,
+            error: undefined,
           };
           this.onStateChange(this.state);
         }
       };
 
-      proc.stdout.on("data", onData);
-      proc.stderr.on("data", onData);
-      proc.on("error", () => {
+      const onFail = () => {
+        if (published || this.tunnelProc !== proc || !this.server) return;
         this.state = {
           ...this.state,
-          error: "ngrok CLI not found — LAN URL is still active on same Wi-Fi.",
+          error:
+            "ngrok failed (check ngrok CLI/authtoken or switch to localhost.run) — LAN URL is still active.",
         };
         this.onStateChange(this.state);
-      });
+      };
+
+      proc.stdout.on("data", onData);
+      proc.stderr.on("data", onData);
+      proc.on("error", onFail);
+      proc.on("exit", onFail);
     } catch {
       // LAN URL remains active
     }
