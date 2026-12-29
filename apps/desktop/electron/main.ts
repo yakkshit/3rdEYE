@@ -800,12 +800,22 @@ function registerIpcHandlers(): void {
     }
   });
 
-  ipcMain.handle("whisper:install", async () => {
+  ipcMain.handle("whisper:install", async (_e, requestedFile?: string) => {
+    const allowed = new Set([
+      "ggml-tiny.en.bin",
+      "ggml-tiny.bin",
+      "ggml-base.en.bin",
+      "ggml-base.bin",
+      "ggml-small.bin",
+    ]);
+    const fileName =
+      requestedFile && allowed.has(requestedFile) ? requestedFile : "ggml-tiny.bin";
     const modelDir = path.join(os.homedir(), ".cache", "whisper");
-    const modelPath = path.join(modelDir, "ggml-tiny.bin");
+    const modelPath = path.join(modelDir, fileName);
+    const url = `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${fileName}`;
     const manualCommands = [
       "brew install whisper-cpp",
-      `mkdir -p "${modelDir}" && curl -L -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin`,
+      `mkdir -p "${modelDir}" && curl -fSL -o "${modelPath}" ${url}`,
     ];
     if (process.platform !== "darwin") {
       return {
@@ -829,10 +839,7 @@ function registerIpcHandlers(): void {
       }
       if (!fs.existsSync(modelPath)) {
         fs.mkdirSync(modelDir, { recursive: true });
-        await execAsync(
-          `curl -fSL -o "${modelPath}" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin`,
-          { timeout: 180000 }
-        );
+        await execAsync(`curl -fSL -o "${modelPath}" ${url}`, { timeout: 300000 });
       }
       return { ok: true };
     } catch (err) {
@@ -840,6 +847,25 @@ function registerIpcHandlers(): void {
         ok: false,
         manualCommands,
         error: err instanceof Error ? err.message : "Whisper install failed",
+      };
+    }
+  });
+
+  ipcMain.handle("whisper:remove-model", async (_e, fileName: string) => {
+    const safeName = path.basename(fileName);
+    if (!safeName.endsWith(".bin")) {
+      return { ok: false, error: "Invalid Whisper model filename." };
+    }
+    const targetPath = path.join(os.homedir(), ".cache", "whisper", safeName);
+    try {
+      if (fs.existsSync(targetPath)) {
+        fs.unlinkSync(targetPath);
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Failed to remove model",
       };
     }
   });

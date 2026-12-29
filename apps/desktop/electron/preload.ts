@@ -86,11 +86,15 @@ const api = {
     manualCommand?: string;
     error?: string;
   }> => ipcRenderer.invoke("ollama:pull", modelName),
-  installWhisper: (): Promise<{
+  installWhisper: (modelFile?: string): Promise<{
     ok: boolean;
     manualCommands?: string[];
     error?: string;
-  }> => ipcRenderer.invoke("whisper:install"),
+  }> => ipcRenderer.invoke("whisper:install", modelFile),
+  removeWhisperModel: (fileName: string): Promise<{
+    ok: boolean;
+    error?: string;
+  }> => ipcRenderer.invoke("whisper:remove-model", fileName),
   verifyAll: (): Promise<Array<{ name: string; ok: boolean; detail: string }>> =>
     ipcRenderer.invoke("system:verify-all"),
   getDebugLog: (): Promise<{ path: string; content: string }> =>

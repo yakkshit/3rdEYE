@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.47] - 2026-12-29
+### Added
+- **1-Click Whisper Model Manager in Settings:** Install/upgrade to `ggml-tiny.bin`, `ggml-base.bin` (148 MB), or `ggml-small.bin` (488 MB) and remove older `.en.bin` / unused Whisper models directly from Settings & Onboarding.
+
 ## [0.2.46] - 2026-12-29
 ### Improved
 - **Inline "Why" Code Comments:** Coding solutions now include concise inline comments explaining *why* each key step/data structure is chosen (and why not a slower alternative) so you can explain your code naturally to the interviewer without scrolling.
