@@ -18,7 +18,7 @@ const MODE_META: Record<HudMode, { label: string; badge: string }> = {
 export function HudView({ settings }: { settings: AppSettings }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { listening, lastPhrase, micError } = useVoiceContext(
-    settings.liveModeEnabled && !settings.frozen
+    settings.liveModeEnabled
   );
   const [activityPhase, setActivityPhase] = useState<
     "idle" | "transcribing" | "processing" | "responding"
@@ -122,7 +122,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
 
       setActiveModelLabel(`${ev.providerUsed}/${ev.modelUsed}`);
       setStatusNote(`Live (${ev.trigger})`);
-      if (el && (wasNearBottom || isNewTurn)) {
+      if (el && wasNearBottom) {
         requestAnimationFrame(() => {
           el.scrollTop = el.scrollHeight;
         });
@@ -249,7 +249,7 @@ export function HudView({ settings }: { settings: AppSettings }) {
             }}
           >
             {settings.frozen
-              ? "Frozen (0% bg)"
+              ? "AI Paused (Transcript Live)"
               : activityPhase === "transcribing"
                 ? "Transcribing..."
                 : activityPhase === "processing"
@@ -263,15 +263,40 @@ export function HudView({ settings }: { settings: AppSettings }) {
                       : "Manual"}{" "}
             • {settings.provider === "auto" ? "auto" : `${settings.provider} (${settings.model})`}
           </span>
+          <button
+            onClick={() =>
+              void window.thirdEye?.saveSettings({
+                ...settings,
+                frozen: !settings.frozen,
+              })
+            }
+            title="Pause/Resume automatic AI responses while keeping live transcript active"
+            style={{
+              marginLeft: 6,
+              padding: "2px 8px",
+              borderRadius: 999,
+              fontSize: 10,
+              fontWeight: 600,
+              cursor: "pointer",
+              border: settings.frozen
+                ? "1px solid rgba(52,211,153,0.45)"
+                : "1px solid rgba(251,191,36,0.45)",
+              background: settings.frozen
+                ? "rgba(16,185,129,0.18)"
+                : "rgba(251,191,36,0.14)",
+              color: settings.frozen ? "#6ee7b7" : "#fde68a",
+            }}
+          >
+            {settings.frozen ? "▶ Resume AI" : "⏸ Pause AI"}
+          </button>
         </div>
       </div>
 
-      {/* Live 2-Line Rolling Audio Transcript Bar */}
-      {!settings.frozen &&
-        (settings.liveModeEnabled ||
-          transcriptHistory.length > 0 ||
-          micError ||
-          activityPhase === "transcribing") && (
+      {/* Live 2-Line Rolling Audio Transcript Bar (stays active even when Auto-AI is paused) */}
+      {(settings.liveModeEnabled ||
+        transcriptHistory.length > 0 ||
+        micError ||
+        activityPhase === "transcribing") && (
           <div
             style={{
               padding: "6px 14px",
