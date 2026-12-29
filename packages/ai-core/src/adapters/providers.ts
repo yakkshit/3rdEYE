@@ -114,8 +114,8 @@ export class OllamaAdapter implements ProviderAdapter {
           keep_alive: "10m",
           options: {
             num_ctx: 4096,
-            num_predict: 450,
-            temperature: 0.2,
+            num_predict: 650,
+            temperature: 0.3,
             repeat_penalty: 1.15,
           },
           messages: [
@@ -221,12 +221,16 @@ export class GeminiAdapter implements ProviderAdapter {
       });
     }
 
+    const isDebugging = /wrong answer|expected|runtime error|traceback|failed/i.test(
+      input.prompt
+    );
     const candidates = [
       this.model,
-      "gemini-2.5-flash",
+      ...(isDebugging
+        ? ["gemini-2.5-pro", "gemini-2.5-flash"]
+        : ["gemini-2.5-flash", "gemini-2.5-pro"]),
       "gemini-2.5-flash-lite",
       "gemini-2.0-flash",
-      "gemini-2.0-flash-lite",
     ].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i);
     let lastErr = "Gemini request failed";
 
@@ -246,7 +250,7 @@ export class GeminiAdapter implements ProviderAdapter {
                 ? { system_instruction: { parts: [{ text: input.systemPrompt }] } }
                 : {}),
               generationConfig: {
-                maxOutputTokens: 900,
+                maxOutputTokens: 1400,
                 temperature: 0.25,
               },
               contents: [{ parts }],

@@ -272,10 +272,15 @@ export class LiveContextEngine {
         await this.ensureOllama();
       }
 
+      const previousHash = this.lastFrameHash;
       const freshFrame = preCapturedBase64
         ? null
         : await this.captureScreenBase64(true);
       const screenshotBase64 = preCapturedBase64 ?? freshFrame?.base64;
+      const sameScreenRetry =
+        trigger === "manual" &&
+        Boolean(freshFrame?.hash) &&
+        freshFrame?.hash === previousHash;
       if (freshFrame?.hash) {
         this.lastFrameHash = freshFrame.hash;
       }
@@ -295,17 +300,28 @@ export class LiveContextEngine {
           ? await extractTextOnMac(screenshotBase64)
           : "";
 
+      const hasErrorOnScreen =
+        /wrong answer|runtime error|compile error|time limit|expected|traceback/i.test(
+          screenOcr
+        );
       const transcriptWindow = this.getTranscriptWindow().slice(-450);
       const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const recentTurns = this.conversationHistory
-        .slice(-4)
-        .map((t) => `${t.role === "question" ? "Q" : "A"}: ${t.text.slice(0, 260)}`)
-        .join("\n");
+      const recentTurns =
+        hasErrorOnScreen || sameScreenRetry
+          ? ""
+          : this.conversationHistory
+              .slice(-4)
+              .map(
+                (t) => `${t.role === "question" ? "Q" : "A"}: ${t.text.slice(0, 260)}`
+              )
+              .join("\n");
 
       const basePrompt =
-        trigger === "voice" && transcriptWindow
-          ? `Latest spoken audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nUse BOTH the spoken question and the current screen image/text to help the candidate right now.`
-          : "Analyze the current screen image/text together with any spoken audio context and help the candidate answer or solve what is shown right now.";
+        hasErrorOnScreen || sameScreenRetry
+          ? "DEBUG & FIX MODE: The screen shows a failing/wrong solution or the candidate is requesting a fresh fix. Inspect the failing test case (e.g. Expected vs Output, negative numbers, zero, empty input, or edge cases), explain the exact bug in 1 sentence, and write the COMPLETE, verified, bug-free optimal code."
+          : trigger === "voice" && transcriptWindow
+            ? `Latest spoken audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nUse BOTH the spoken question and the current screen image/text to help the candidate right now.`
+            : "Analyze the current screen image/text together with any spoken audio context and help the candidate answer or solve what is shown right now.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
@@ -322,7 +338,7 @@ export class LiveContextEngine {
       const systemPrompt =
         settings.mode === "general"
           ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
-          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen and audio:\n- **Coding / Debugging:** Brief spoken intuition + clean, bug-free optimal code + `O(...)` complexity & key edge cases.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER force a rigid template when it doesn't fit, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
+          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen and audio:\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code + `O(...)` complexity.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
 
       const emitChunk = (chunk: {
         text: string;

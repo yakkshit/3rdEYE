@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.34] - 2026-12-29
+### Fixed
+- **No More Repeated Buggy Answers:** Detected `Wrong Answer` / `Runtime Error` / `Expected vs Output` or manual `Cmd+Opt+Return` retries on the same screen, bypassing prior wrong-answer history and switching into explicit **Debug & Fix** mode with edge-case verification (e.g., `n < 0`, `0`, empty inputs).
+- **Gemini Reasoning & CLI PATH Fix:** Prioritized `gemini-2.5-pro` in `GeminiAdapter` for debugging/reasoning and in `gemini-cli`, and added Homebrew / npm / pnpm / bun / `~/.local/bin` paths to `CliAdapter` so packaged macOS apps detect `claude`, `codex`, and `gemini` CLIs reliably.
+- **Full Output Budgets:** Increased `GeminiAdapter` `maxOutputTokens` to `1400` and `OllamaAdapter` `num_predict` to `650`.
+
 ## [0.2.33] - 2026-12-29
 ### Fixed
 - **Live Image Context & Auto-Screen Refresh:** Fixed `OllamaAdapter` dropping screenshots whenever OCR text existed (`gemma3:4b` now always receives the live image), fixed `Cmd+Opt+Return` (`solve("manual")`) reusing a cached frame instead of capturing a fresh screenshot, and restored `tick()` auto-solve when the screen actually changes (without re-solving unchanged frames).
