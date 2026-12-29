@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.37] - 2026-12-29
+### Added
+- **`yakkshit/3rdeye-copilot:latest` Support:** Added your fine-tuned 3.3 GB `yakkshit/3rdeye-copilot` model to the PC-spec Model Library & Active Quick Switcher, with smart OCR routing so dedicated coding/fine-tuned local models run directly when selected.
+- **Safe Model Switching (Zero OOM Crashes):** Switching local models now aborts any in-flight solve, immediately unloads the previous Ollama model (`keep_alive: 0`) to free RAM, and warms up the newly selected model (`keep_alive: "5m"`).
+- **HDMI / Multi-Display Stealth & Polished Onboarding:** Anchored the HUD to the primary display on `display-added`/`display-removed`, enabled `setHiddenInMissionControl(true)` + `setContentProtection(true)`, and upgraded the Settings First-Run Onboarding card.
+
 ## [0.2.36] - 2026-12-29
 ### Added
 - **Active-Only Quick Model Switcher (`getAvailableModelTargets`):** Settings & the `cycleProvider` shortcut now show and cycle **only** installed/configured models and providers (`Auto`, `Gemini 2.5 Pro`, `Gemini 2.5 Flash`, `Claude Sonnet 4`, `GPT-4o`, `gemma3:4b`, `qwen2.5-coder:3b`, `Claude CLI`, `Gemini CLI`, `Codex CLI`), hiding unconfigured providers so you never waste time switching to dead options mid-interview.

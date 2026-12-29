@@ -49,6 +49,7 @@ export class LiveContextEngine {
   private lastFrameHash = "";
   private lastAutoSolveAt = 0;
   private solving = false;
+  private solveGeneration = 0;
   private pendingVoiceSolve = false;
   private transcribing = false;
   private pendingAudioChunk: string | null = null;
@@ -83,6 +84,12 @@ export class LiveContextEngine {
       clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  abortCurrentSolve(): void {
+    this.solveGeneration++;
+    this.solving = false;
+    this.pendingVoiceSolve = false;
   }
 
   appendTranscript(text: string): void {
@@ -245,6 +252,7 @@ export class LiveContextEngine {
   ): Promise<void> {
     if (this.solving) return;
     this.solving = true;
+    const myGen = ++this.solveGeneration;
     const settings = this.getSettings();
     const watchdog = setTimeout(() => {
       this.solving = false;
@@ -379,6 +387,7 @@ export class LiveContextEngine {
         providerUsed: string;
         modelUsed: string;
       }) => {
+        if (myGen !== this.solveGeneration) return;
         if (chunk.text.trim()) {
           this.onResult({
             id: solveId,
@@ -429,6 +438,8 @@ export class LiveContextEngine {
           throw primaryErr;
         }
       }
+
+      if (myGen !== this.solveGeneration) return;
 
       if (!res.text.trim()) {
         throw new Error(`${res.providerUsed} returned an empty response.`);

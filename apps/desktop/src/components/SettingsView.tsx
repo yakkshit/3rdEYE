@@ -296,17 +296,73 @@ export function SettingsView({
 
         {/* Terms & Onboarding */}
         {!settings.onboardingComplete && (
-          <section style={{ ...cardStyle, borderColor: "#10b981" }}>
+          <section
+            style={{
+              ...cardStyle,
+              borderColor: "rgba(16,185,129,0.5)",
+              background:
+                "linear-gradient(135deg, rgba(16,185,129,0.08), rgba(56,189,248,0.05))",
+            }}
+          >
             <div style={cardHeaderStyle}>
               <Shield size={17} color="#10b981" />
-              <span>First-Run Onboarding Checklist</span>
+              <span>Welcome to 3rdeye — Quick Setup</span>
             </div>
-            <ol style={{ margin: "10px 0 12px", paddingLeft: 18, fontSize: 13, color: "#d4d4d8", lineHeight: 1.7 }}>
-              <li>Review &amp; accept local-first MIT Terms &amp; Privacy below.</li>
-              <li>Verify Ollama &amp; pull your recommended model in <strong>Hardware &amp; Local AI</strong>.</li>
-              <li>Test your <strong>Cmd/Ctrl+Option</strong> shortcuts &amp; HUD transparency slider.</li>
-              <li>Optional: Start <strong>Friend Mode</strong> to get a LAN + free public sharing URL.</li>
-            </ol>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                gap: 10,
+                margin: "12px 0",
+              }}
+            >
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  background: "rgba(0,0,0,0.28)",
+                  border: "1px solid #27272a",
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#34d399" }}>
+                  1. Permissions
+                </div>
+                <div style={{ fontSize: 11, color: "#a1a1aa", marginTop: 4 }}>
+                  Screen Recording, Microphone &amp; Accessibility for global shortcuts.
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  background: "rgba(0,0,0,0.28)",
+                  border: "1px solid #27272a",
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#38bdf8" }}>
+                  2. Local AI &amp; Whisper
+                </div>
+                <div style={{ fontSize: 11, color: "#a1a1aa", marginTop: 4 }}>
+                  Auto-detects your RAM &amp; switches local models safely without OOM crashes.
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  background: "rgba(0,0,0,0.28)",
+                  border: "1px solid #27272a",
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#a78bfa" }}>
+                  3. Stealth &amp; HDMI
+                </div>
+                <div style={{ fontSize: 11, color: "#a1a1aa", marginTop: 4 }}>
+                  Hidden from Zoom/Meet/AirPlay &amp; Mission Control. Use{" "}
+                  <code>{settings.shortcuts.toggleHud}</code> to hide on raw HDMI mirroring.
+                </div>
+              </div>
+            </div>
             <p style={{ margin: "0 0 12px", fontSize: 12, color: "#a1a1aa", lineHeight: 1.5 }}>
               3rdeye is MIT open-source and local-first. Screen captures and audio stay on your machine unless you enable a cloud provider or start a Friend Mode stream.
             </p>
@@ -344,7 +400,7 @@ export function SettingsView({
                   })
                 }
               >
-                Accept Terms &amp; Complete Onboarding
+                Accept Terms &amp; Launch 3rdeye
               </button>
             </div>
           </section>
