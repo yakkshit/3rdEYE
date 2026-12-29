@@ -1,4 +1,6 @@
 import type {
+  AppSettings,
+  AvailableModelTarget,
   CatalogModel,
   HardwareSpec,
   OllamaModelRecommendation,
@@ -90,6 +92,86 @@ export function getRecommendedModelCatalog(spec: HardwareSpec): CatalogModel[] {
   return models
     .map((m) => ({ ...m, fitsPc: ram >= m.minRamGb }))
     .sort((a, b) => Number(b.fitsPc) - Number(a.fitsPc));
+}
+
+export function getAvailableModelTargets(opts: {
+  installedOllamaModels: string[];
+  apiKeys: AppSettings["apiKeys"];
+  availableClis: { claude: boolean; codex: boolean; gemini: boolean };
+  preferredModel?: string;
+}): AvailableModelTarget[] {
+  const targets: AvailableModelTarget[] = [];
+
+  const hasGemini = Boolean(
+    opts.apiKeys.gemini?.trim() ||
+      opts.apiKeys.geminiBackup?.trim() ||
+      opts.apiKeys.geminiBackup2?.trim()
+  );
+  const hasClaude = Boolean(
+    opts.apiKeys.claude?.trim() ||
+      opts.apiKeys.claudeBackup?.trim() ||
+      opts.apiKeys.claudeBackup2?.trim()
+  );
+  const hasOpenAI = Boolean(
+    opts.apiKeys.openai?.trim() ||
+      opts.apiKeys.openaiBackup?.trim() ||
+      opts.apiKeys.openaiBackup2?.trim()
+  );
+
+  if (hasGemini) {
+    targets.push(
+      { provider: "gemini", model: "gemini-2.5-pro", label: "Gemini 2.5 Pro", badge: "cloud" },
+      { provider: "gemini", model: "gemini-2.5-flash", label: "Gemini 2.5 Flash", badge: "cloud" }
+    );
+  }
+  if (hasClaude) {
+    targets.push(
+      { provider: "claude", model: "claude-sonnet-4-20250514", label: "Claude Sonnet 4", badge: "cloud" },
+      { provider: "claude", model: "claude-3-7-sonnet-latest", label: "Claude 3.7 Sonnet", badge: "cloud" }
+    );
+  }
+  if (hasOpenAI) {
+    targets.push(
+      { provider: "openai", model: "gpt-4o", label: "GPT-4o", badge: "cloud" },
+      { provider: "openai", model: "o3-mini", label: "OpenAI o3-mini", badge: "cloud" }
+    );
+  }
+
+  for (const m of opts.installedOllamaModels) {
+    if (!m || /embed/i.test(m)) continue;
+    targets.push({
+      provider: "ollama",
+      model: m,
+      label: m,
+      badge: "local",
+    });
+  }
+
+  if (opts.availableClis.gemini) {
+    targets.push({ provider: "gemini-cli", model: "gemini-2.5-pro", label: "Gemini CLI", badge: "cli" });
+  }
+  if (opts.availableClis.claude) {
+    targets.push({ provider: "claude-cli", model: "claude", label: "Claude CLI", badge: "cli" });
+  }
+  if (opts.availableClis.codex) {
+    targets.push({ provider: "codex-cli", model: "codex", label: "Codex CLI", badge: "cli" });
+  }
+
+  const defaultAutoModel =
+    opts.preferredModel && targets.some((t) => t.model === opts.preferredModel)
+      ? opts.preferredModel
+      : (targets[0]?.model ?? "gemma3:4b");
+
+  if (targets.length > 0) {
+    targets.unshift({
+      provider: "auto",
+      model: defaultAutoModel,
+      label: "Auto (Best Available)",
+      badge: "auto",
+    });
+  }
+
+  return targets;
 }
 
 export function recommendOllamaModels(spec: HardwareSpec): OllamaModelRecommendation {

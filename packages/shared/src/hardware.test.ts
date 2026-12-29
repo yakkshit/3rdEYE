@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  getAvailableModelTargets,
   getRecommendedModelCatalog,
   normalizeModelPullTarget,
   recommendOllamaModels,
@@ -50,5 +51,25 @@ describe("recommendOllamaModels", () => {
     const gemma12 = catalog8.find((m) => m.id === "gemma3:12b");
     expect(gemma4?.fitsPc).toBe(true);
     expect(gemma12?.fitsPc).toBe(false);
+  });
+
+  it("returns ONLY active/available models in getAvailableModelTargets", () => {
+    const targets = getAvailableModelTargets({
+      installedOllamaModels: ["gemma3:4b", "qwen2.5-coder:3b", "nomic-embed-text:latest"],
+      apiKeys: { gemini: "AIza-test" },
+      availableClis: { claude: true, codex: false, gemini: false },
+    });
+    expect(targets.some((t) => t.provider === "claude")).toBe(false);
+    expect(targets.some((t) => t.provider === "openai")).toBe(false);
+    expect(targets.some((t) => t.provider === "codex-cli")).toBe(false);
+    expect(targets.some((t) => t.model.includes("embed"))).toBe(false);
+    expect(targets.map((t) => t.label)).toEqual([
+      "Auto (Best Available)",
+      "Gemini 2.5 Pro",
+      "Gemini 2.5 Flash",
+      "gemma3:4b",
+      "qwen2.5-coder:3b",
+      "Claude CLI",
+    ]);
   });
 });
