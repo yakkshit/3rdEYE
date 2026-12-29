@@ -27,8 +27,10 @@ import {
   type AppSettings,
   type HardwareSpec,
   type HudMode,
+  type ProviderId,
   type UpdateState,
 } from "@3rdeye/shared";
+import { OllamaAdapter } from "@3rdeye/ai-core";
 import { FriendShareServer } from "./friendServer";
 import { LiveContextEngine } from "./liveEngine";
 
@@ -165,13 +167,27 @@ function createHudWindow(): void {
 
   if (process.platform === "darwin") {
     hudWindow.setWindowButtonVisibility(false);
+    hudWindow.setHiddenInMissionControl(true);
   }
-  // Apply OS-level screen-share capture protection
+  // Apply OS-level screen-share & AirPlay/HDMI capture protection
   hudWindow.setContentProtection(true);
   // Click-through: mouse stays on the real-time screen underneath
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
   hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   hudWindow.setOpacity(Math.min(1, Math.max(0.1, settings.hudOpacity)));
+
+  const keepHudOnPrimary = () => {
+    if (!hudWindow || hudWindow.isDestroyed()) return;
+    const primary = screen.getPrimaryDisplay();
+    const { width: pw, height: ph } = primary.workAreaSize;
+    const [hwWidth = 420, hwHeight = 600] = hudWindow.getSize();
+    hudWindow.setPosition(
+      primary.workArea.x + pw - hwWidth - 16,
+      primary.workArea.y + Math.round((ph - hwHeight) / 2)
+    );
+  };
+  screen.on("display-added", keepHudOnPrimary);
+  screen.on("display-removed", keepHudOnPrimary);
 
   hudWindow.loadURL(getAppUrl("/hud"));
 }
@@ -341,11 +357,13 @@ function registerShortcuts(): void {
           (t.provider === "auto" || t.model === settings.model)
       );
       const next = targets[(curIdx + 1) % targets.length] ?? targets[0]!;
+      const prevModel = settings.model;
       saveSettings({
         ...settings,
         provider: next.provider,
         model: next.model,
       });
+      void switchOllamaModelSafely(prevModel, next.provider, next.model);
       safeSend(hudWindow, "live:status", `Switched to ${next.label}`);
     })();
   });
@@ -517,12 +535,31 @@ async function ensureOllamaRunning(): Promise<boolean> {
   return false;
 }
 
+async function switchOllamaModelSafely(
+  prevModel: string,
+  nextProvider: ProviderId,
+  nextModel: string
+): Promise<void> {
+  liveEngine?.abortCurrentSolve();
+  if (prevModel && prevModel !== nextModel) {
+    await OllamaAdapter.unloadModel("http://127.0.0.1:11434", prevModel);
+  }
+  if (nextProvider === "ollama" || nextProvider === "auto") {
+    void OllamaAdapter.warmUpModel("http://127.0.0.1:11434", nextModel);
+  }
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle("settings:get", () => settings);
   ipcMain.handle("settings:save", (_e, next: AppSettings) => {
+    const prevModel = settings.model;
+    const prevProvider = settings.provider;
     saveSettings(next);
     autoUpdater.autoDownload = next.autoUpdate;
     registerShortcuts();
+    if (prevModel !== next.model || prevProvider !== next.provider) {
+      void switchOllamaModelSafely(prevModel, next.provider, next.model);
+    }
     return settings;
   });
 

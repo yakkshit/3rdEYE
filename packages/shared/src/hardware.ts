@@ -25,6 +25,15 @@ export function getRecommendedModelCatalog(spec: HardwareSpec): CatalogModel[] {
   const ram = spec.totalRamGb;
   const models: Omit<CatalogModel, "fitsPc">[] = [
     {
+      id: "yakkshit/3rdeye-copilot:latest",
+      label: "3rdeye Copilot (Fine-Tuned)",
+      source: "ollama",
+      sizeLabel: "3.3 GB",
+      minRamGb: 8,
+      capabilities: ["Interview", "Code", "Reasoning"],
+      note: "Custom fine-tuned 3rdeye interview copilot — fast, concise coding & reasoning answers.",
+    },
+    {
       id: "gemma3:4b",
       label: "Gemma 3 4B",
       source: "ollama",

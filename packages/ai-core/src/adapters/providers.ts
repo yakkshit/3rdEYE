@@ -38,6 +38,42 @@ export class OllamaAdapter implements ProviderAdapter {
     return models.length > 0;
   }
 
+  static async unloadModel(baseUrl: string, modelName: string): Promise<void> {
+    if (!modelName.trim()) return;
+    try {
+      await fetch(`${baseUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(3000),
+        body: JSON.stringify({
+          model: modelName,
+          prompt: "",
+          keep_alive: 0,
+        }),
+      });
+    } catch {
+      // ignore if Ollama offline
+    }
+  }
+
+  static async warmUpModel(baseUrl: string, modelName: string): Promise<void> {
+    if (!modelName.trim()) return;
+    try {
+      await fetch(`${baseUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          model: modelName,
+          prompt: "",
+          keep_alive: "5m",
+        }),
+      });
+    } catch {
+      // ignore warmup errors
+    }
+  }
+
   async warmUp(): Promise<void> {
     try {
       const installed = await this.getInstalledModels();
@@ -91,12 +127,19 @@ export class OllamaAdapter implements ProviderAdapter {
       installed[0]!;
 
     const prompt = buildPrompt(input);
+    const hasOcrText = input.prompt.includes("Extracted Screen Text");
     const visionPattern = /vision|llava|moondream|vl|gemma3/i;
     const textSupportsVision = visionPattern.test(textFallback);
     const resolvedVision = textSupportsVision
       ? textFallback
       : (resolveInstalled(this.visionModel) ?? visionInstalled);
-    const useImage = Boolean(input.screenshotBase64 && resolvedVision);
+    // Use vision model when the active model supports vision OR when no OCR text was extracted;
+    // otherwise honor the user's chosen coding/fine-tuned model (e.g. yakkshit/3rdeye-copilot).
+    const useImage = Boolean(
+      input.screenshotBase64 &&
+        resolvedVision &&
+        (textSupportsVision || !hasOcrText)
+    );
     let activeModel = useImage && resolvedVision ? resolvedVision : textFallback;
     const shouldStream = Boolean(onChunk);
 
@@ -111,7 +154,7 @@ export class OllamaAdapter implements ProviderAdapter {
         body: JSON.stringify({
           model: modelToUse,
           stream: shouldStream,
-          keep_alive: "10m",
+          keep_alive: "5m",
           options: {
             num_ctx: 4096,
             num_predict: 650,
