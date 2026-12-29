@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.40] - 2026-12-29
+### Fixed
+- **Settings Window Capture Protection:** Applied `setContentProtection(true)` to `settingsWindow` as well so opening Settings during a screen share stays hidden.
+- **Verify All Multilingual Whisper Check:** Updated `system:verify-all` to recognize `ggml-tiny.bin`, `ggml-base.bin`, and `ggml-small.bin`.
+
 ## [0.2.39] - 2026-12-29
 ### Fixed
 - **macOS Screen Capture & Recording Protection:** Removed `type: "panel"` conflict and re-enforced `setContentProtection(true)` (`NSWindowSharingNone`) on creation, `ready-to-show`, and `show` so macOS ScreenCaptureKit, Zoom, Meet, Teams, and screen recorders cannot capture the HUD.
