@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.39] - 2026-12-29
+### Fixed
+- **macOS Screen Capture & Recording Protection:** Removed `type: "panel"` conflict and re-enforced `setContentProtection(true)` (`NSWindowSharingNone`) on creation, `ready-to-show`, and `show` so macOS ScreenCaptureKit, Zoom, Meet, Teams, and screen recorders cannot capture the HUD.
+
 ## [0.2.38] - 2026-12-29
 ### Fixed
 - **Multi-Language Whisper + Echo/Noise Suppression:** Added multilingual Whisper model support (`ggml-tiny.bin`, `ggml-base.bin`, `ggml-small.bin` with `-l auto` and `--no-speech-thold 0.65`), removed hardcoded English-only OpenAI Whisper limit, filtered Whisper noise/hallucination artifacts, and tuned Web Audio VAD (`0.009` RMS) to ignore fan/keyboard echo.
