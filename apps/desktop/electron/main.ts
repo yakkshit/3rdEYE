@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   model: "gemma3:4b",
   ollamaBaseUrl: "http://127.0.0.1:11434",
   ollamaBackupUrl: "",
+  whisperLanguage: "en",
   liveModeEnabled: true,
   webSearchEnabled: true,
   frozen: false,

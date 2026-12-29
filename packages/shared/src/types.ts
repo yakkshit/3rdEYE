@@ -91,6 +91,7 @@ export interface AppSettings {
   model: string;
   ollamaBaseUrl?: string;
   ollamaBackupUrl?: string;
+  whisperLanguage?: "en" | "auto";
   liveModeEnabled: boolean;
   webSearchEnabled: boolean;
   frozen: boolean;

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.42] - 2026-12-29
+### Fixed
+- **Whisper Foreign-Language Hallucinations:** Added `whisperLanguage` setting (`"en"` default for accurate English using `ggml-tiny.en.bin` / `-l en`, or `"auto"` for multi-language) so `ggml-tiny.bin` stops hallucinating Spanish/foreign phrases on short English clips.
+
 ## [0.2.41] - 2026-12-29
 ### Added
 - **Custom & Backup Ollama Endpoints:** Added `ollamaBaseUrl` and `ollamaBackupUrl` in Settings & `OllamaAdapter` so if your primary local Ollama server is unreachable, it automatically fails over to a backup endpoint (second PC, Tailscale, Colab, or ngrok).

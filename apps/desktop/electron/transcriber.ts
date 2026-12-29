@@ -42,7 +42,10 @@ export async function transcribeAudioChunk(
   );
 
   // 1. Local Whisper CLI (whisper-cli / whisper-cpp / mlx_whisper / whisper)
-  const localAttempt = await tryLocalWhisper(wavBase64);
+  const localAttempt = await tryLocalWhisper(
+    wavBase64,
+    settings.whisperLanguage ?? "en"
+  );
   if (localAttempt.found) {
     return { text: cleanTranscript(localAttempt.text) };
   }
@@ -88,13 +91,13 @@ function cleanTranscript(raw: string): string {
 }
 
 async function tryLocalWhisper(
-  wavBase64: string
+  wavBase64: string,
+  language: "en" | "auto" = "en"
 ): Promise<{ found: boolean; text: string }> {
   const tmpWav = path.join(os.tmpdir(), `3rdeye-aud-${Date.now()}.wav`);
   try {
     fs.writeFileSync(tmpWav, Buffer.from(wavBase64, "base64"));
 
-    // Prefer multilingual Whisper models first (English + all other languages), then .en fallbacks
     const multilingualModels = [
       path.join(os.homedir(), ".cache", "whisper", "ggml-small.bin"),
       path.join(os.homedir(), ".cache", "whisper", "ggml-base.bin"),
@@ -107,9 +110,14 @@ async function tryLocalWhisper(
       "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
     ];
     const multiModel = multilingualModels.find((p) => fs.existsSync(p));
-    const existingModel = multiModel ?? englishModels.find((p) => fs.existsSync(p));
+    const englishModel = englishModels.find((p) => fs.existsSync(p));
+    const existingModel =
+      language === "auto"
+        ? (multiModel ?? englishModel)
+        : (englishModel ?? multiModel);
     if (existingModel) {
       try {
+        const isMultilingualFile = existingModel === multiModel && !existingModel.includes(".en.");
         const args = [
           "-m",
           existingModel,
@@ -119,7 +127,7 @@ async function tryLocalWhisper(
           "-np",
           "--no-speech-thold",
           "0.65",
-          ...(multiModel ? ["-l", "auto"] : []),
+          ...(isMultilingualFile ? ["-l", language] : []),
         ];
         const { stdout } = await execFileAsync("whisper-cli", args, {
           timeout: 5500,
