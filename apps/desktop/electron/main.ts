@@ -216,6 +216,7 @@ function openSettingsWindow(): void {
     },
   });
 
+  settingsWindow.setContentProtection(true);
   settingsWindow.loadURL(getAppUrl("/settings"));
   settingsWindow.on("closed", () => {
     settingsWindow = null;
@@ -915,8 +916,12 @@ function registerIpcHandlers(): void {
 
     // 3. Whisper check
     const modelPaths = [
+      path.join(os.homedir(), ".cache", "whisper", "ggml-small.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.bin"),
       path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
       path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.bin",
       "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
     ];
     const hasModel = modelPaths.some((p) => fs.existsSync(p));
