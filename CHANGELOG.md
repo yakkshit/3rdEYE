@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.38] - 2026-12-29
+### Fixed
+- **Multi-Language Whisper + Echo/Noise Suppression:** Added multilingual Whisper model support (`ggml-tiny.bin`, `ggml-base.bin`, `ggml-small.bin` with `-l auto` and `--no-speech-thold 0.65`), removed hardcoded English-only OpenAI Whisper limit, filtered Whisper noise/hallucination artifacts, and tuned Web Audio VAD (`0.009` RMS) to ignore fan/keyboard echo.
+- **Voice Search Trigger ("DuckDuckGo"):** Saying *"duck duck go ..."* or *"look up ..."* now triggers live web search grounding with the clean query + screen context.
+- **Full-Screen & Capture Stealth:** Set HUD level to `screen-saver` (`relativeLevel: 1`) with `visibleOnAllWorkspaces(..., { visibleOnFullScreen: true })`, `setHiddenInMissionControl(true)`, and `setContentProtection(true)`.
+
 ## [0.2.37] - 2026-12-29
 ### Added
 - **`yakkshit/3rdeye-copilot:latest` Support:** Added your fine-tuned 3.3 GB `yakkshit/3rdeye-copilot` model to the PC-spec Model Library & Active Quick Switcher, with smart OCR routing so dedicated coding/fine-tuned local models run directly when selected.
