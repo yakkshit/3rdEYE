@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.48] - 2026-12-29
+### Fixed
+- **Friend Mode & Duo Public URL:** Switched default public tunnel to `localhost.run` (`*.lhr.life`, zero extra install) and fixed `startLocalhostRun` to ignore the `admin.localhost.run` banner URL. Added DNS verification to `cloudflared` quick tunnels so dead `trycloudflare.com` URLs automatically fall back to `localhost.run`, plus a **Public Tunnel Provider** selector in Settings.
+
 ## [0.2.47] - 2026-12-29
 ### Added
 - **1-Click Whisper Model Manager in Settings:** Install/upgrade to `ggml-tiny.bin`, `ggml-base.bin` (148 MB), or `ggml-small.bin` (488 MB) and remove older `.en.bin` / unused Whisper models directly from Settings & Onboarding.

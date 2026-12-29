@@ -1291,6 +1291,31 @@ export function SettingsView({
             </div>
           )}
           <div style={{ marginTop: 10, display: "grid", gap: 10, fontSize: 13 }}>
+            <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#a1a1aa" }}>
+              <span>Public Tunnel Provider</span>
+              <select
+                value={settings.tunnelProvider}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    tunnelProvider: e.target.value as AppSettings["tunnelProvider"],
+                  })
+                }
+                style={{
+                  padding: "7px 10px",
+                  borderRadius: 8,
+                  background: "#18181b",
+                  color: "#fafafa",
+                  border: "1px solid #27272a",
+                  fontSize: 12,
+                }}
+              >
+                <option value="localhost.run">localhost.run (*.lhr.life — Recommended, No Install)</option>
+                <option value="cloudflared">Cloudflare Quick Tunnel (auto-fallback to localhost.run)</option>
+                <option value="ngrok">ngrok (requires ngrok CLI)</option>
+                <option value="lan-only">Same Wi-Fi Only (LAN)</option>
+              </select>
+            </label>
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#d4d4d8" }}>
               <input
                 type="checkbox"

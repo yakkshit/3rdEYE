@@ -67,7 +67,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   hudOpacity: 0.28,
   autoUpdate: true,
   includeAudioInFriendShare: false,
-  tunnelProvider: "cloudflared",
+  tunnelProvider: "localhost.run",
   shortcuts: DEFAULT_SHORTCUTS,
   apiKeys: {},
 };
