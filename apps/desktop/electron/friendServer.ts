@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
+import dns from "node:dns/promises";
 import http from "node:http";
 import os from "node:os";
 
@@ -41,7 +42,7 @@ export class FriendShareServer {
     return this.state;
   }
 
-  async start(tunnelProvider: "cloudflared" | "ngrok" | "lan-only"): Promise<FriendShareState> {
+  async start(tunnelProvider: "cloudflared" | "localhost.run" | "ngrok" | "lan-only"): Promise<FriendShareState> {
     if (this.server) return this.state;
 
     this.token = crypto.randomBytes(8).toString("hex");
@@ -61,7 +62,9 @@ export class FriendShareServer {
     this.state = { active: true, lanUrl, token: this.token };
     this.onStateChange(this.state);
 
-    if (tunnelProvider === "cloudflared") {
+    if (tunnelProvider === "localhost.run") {
+      this.startLocalhostRun();
+    } else if (tunnelProvider === "cloudflared") {
       this.startCloudflared();
     } else if (tunnelProvider === "ngrok") {
       this.startNgrok();
@@ -101,54 +104,95 @@ export class FriendShareServer {
   private startCloudflared(): void {
     try {
       const extraPath = `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin`;
-      const bin = "/opt/homebrew/bin/cloudflared";
       const proc = spawn(
-        process.platform === "darwin" ? "cloudflared" : "cloudflared",
+        "cloudflared",
         ["tunnel", "--url", `http://127.0.0.1:${this.port}`],
-        { env: { ...process.env, PATH: extraPath } }
+        {
+          env: { ...process.env, PATH: extraPath },
+          stdio: ["ignore", "pipe", "pipe"],
+        }
       );
-      void bin;
       this.tunnelProc = proc;
+      let resolvedOrFallenBack = false;
 
+      const fallback = () => {
+        if (resolvedOrFallenBack || this.tunnelProc !== proc || !this.server) return;
+        resolvedOrFallenBack = true;
+        proc.kill();
+        this.startLocalhostRun();
+      };
+
+      const verifyAndPublish = async (baseUrl: string) => {
+        const hostname = new URL(baseUrl).hostname;
+        for (let i = 0; i < 5; i++) {
+          if (resolvedOrFallenBack || this.tunnelProc !== proc || !this.server) return;
+          try {
+            await dns.lookup(hostname);
+            if (resolvedOrFallenBack || this.tunnelProc !== proc || !this.server) return;
+            resolvedOrFallenBack = true;
+            this.state = {
+              ...this.state,
+              publicUrl: `${baseUrl}/?token=${this.token}`,
+              error: undefined,
+            };
+            this.onStateChange(this.state);
+            return;
+          } catch {
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+        }
+        // trycloudflare.com failed DNS propagation — fall back to localhost.run
+        fallback();
+      };
+
+      let candidateFound = false;
       const onData = (chunk: Buffer) => {
+        if (candidateFound || resolvedOrFallenBack) return;
         const text = chunk.toString();
         const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
         if (match) {
-          this.state = {
-            ...this.state,
-            publicUrl: `${match[0]}/?token=${this.token}`,
-          };
-          this.onStateChange(this.state);
+          candidateFound = true;
+          void verifyAndPublish(match[0]);
         }
       };
 
       proc.stdout.on("data", onData);
       proc.stderr.on("data", onData);
-      proc.on("error", () => {
-        this.startLocalhostRun();
-      });
+      proc.on("error", fallback);
+      proc.on("exit", fallback);
     } catch {
       this.startLocalhostRun();
     }
   }
 
   private startLocalhostRun(): void {
+    if (!this.server) return;
     try {
-      const proc = spawn("ssh", [
-        "-o",
-        "StrictHostKeyChecking=no",
-        "-o",
-        "ServerAliveInterval=30",
-        "-R",
-        `80:127.0.0.1:${this.port}`,
-        "nokey@localhost.run",
-      ]);
+      const proc = spawn(
+        "ssh",
+        [
+          "-o",
+          "StrictHostKeyChecking=no",
+          "-o",
+          "BatchMode=yes",
+          "-o",
+          "ServerAliveInterval=30",
+          "-T",
+          "-R",
+          `80:127.0.0.1:${this.port}`,
+          "nokey@localhost.run",
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] }
+      );
       this.tunnelProc = proc;
+      let published = false;
 
       const onData = (chunk: Buffer) => {
+        if (this.tunnelProc !== proc || !this.server) return;
         const text = chunk.toString();
-        const match = text.match(/https:\/\/[a-z0-9.-]+\.(?:lhr\.life|localhost\.run)/i);
+        const match = text.match(/https:\/\/[a-z0-9.-]+\.lhr\.life/i);
         if (match) {
+          published = true;
           this.state = {
             ...this.state,
             publicUrl: `${match[0]}/?token=${this.token}`,
@@ -160,13 +204,16 @@ export class FriendShareServer {
 
       proc.stdout.on("data", onData);
       proc.stderr.on("data", onData);
-      proc.on("error", () => {
+      const onFail = () => {
+        if (published || this.tunnelProc !== proc || !this.server) return;
         this.state = {
           ...this.state,
           error: "Tunnel unavailable — LAN URL is still active on same Wi-Fi.",
         };
         this.onStateChange(this.state);
-      });
+      };
+      proc.on("error", onFail);
+      proc.on("exit", onFail);
     } catch {
       // LAN URL remains active
     }

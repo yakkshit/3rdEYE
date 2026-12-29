@@ -99,7 +99,7 @@ export interface AppSettings {
   hudOpacity: number;
   autoUpdate: boolean;
   includeAudioInFriendShare: boolean;
-  tunnelProvider: "cloudflared" | "ngrok" | "lan-only";
+  tunnelProvider: "cloudflared" | "localhost.run" | "ngrok" | "lan-only";
   ngrokAuthToken?: string;
   shortcuts: ShortcutMap;
   apiKeys: {
