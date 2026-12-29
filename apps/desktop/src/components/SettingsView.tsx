@@ -839,7 +839,7 @@ export function SettingsView({
               </span>
             </div>
           )}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
             <label style={labelStyle}>
               Primary Ollama Endpoint
               <input
@@ -863,6 +863,22 @@ export function SettingsView({
                 }
                 style={inputStyle}
               />
+            </label>
+            <label style={labelStyle}>
+              Voice Whisper Language
+              <select
+                value={settings.whisperLanguage ?? "en"}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    whisperLanguage: e.target.value as "en" | "auto",
+                  })
+                }
+                style={inputStyle}
+              >
+                <option value="en">English Only (Accurate, No Foreign Hallucinations)</option>
+                <option value="auto">Auto-Detect (Multi-Language)</option>
+              </select>
             </label>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
