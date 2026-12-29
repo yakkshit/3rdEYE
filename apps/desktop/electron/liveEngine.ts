@@ -41,13 +41,13 @@ interface ConversationTurn {
 
 const TRANSCRIPT_WINDOW_MS = 3 * 60 * 1000;
 const AUTO_POLL_MS = 2000;
-const MIN_AUTO_COOLDOWN_MS = 2500;
-const AUTO_SCREEN_COOLDOWN_MS = 4500;
+const POST_RESPONSE_COOLDOWN_MS = 8500;
 
 export class LiveContextEngine {
   private timer: NodeJS.Timeout | null = null;
   private lastFrameHash = "";
   private lastAutoSolveAt = 0;
+  private lastSolveCompletedAt = 0;
   private solving = false;
   private solveGeneration = 0;
   private pendingVoiceSolve = false;
@@ -119,12 +119,15 @@ export class LiveContextEngine {
       settings.liveModeEnabled &&
       !settings.frozen &&
       (settings.mode === "interview" || settings.mode === "duo") &&
-      (clean.endsWith("?") || wordCount >= 2) &&
+      (clean.endsWith("?") || wordCount >= 4) &&
       fullWindow !== this.lastSolvedTranscript
     ) {
       if (this.solving) {
         this.pendingVoiceSolve = true;
-      } else if (now - this.lastAutoSolveAt >= MIN_AUTO_COOLDOWN_MS) {
+      } else if (
+        now - this.lastAutoSolveAt >= POST_RESPONSE_COOLDOWN_MS &&
+        now - this.lastSolveCompletedAt >= POST_RESPONSE_COOLDOWN_MS
+      ) {
         this.lastAutoSolveAt = now;
         this.lastSolvedTranscript = fullWindow;
         void this.solve("voice");
@@ -134,7 +137,7 @@ export class LiveContextEngine {
 
   async processAudioChunk(wavBase64: string): Promise<void> {
     const settings = this.getSettings();
-    if (settings.frozen || !settings.liveModeEnabled) return;
+    if (!settings.liveModeEnabled) return;
     if (this.transcribing) {
       this.pendingAudioChunk = wavBase64;
       return;
@@ -240,7 +243,8 @@ export class LiveContextEngine {
       const now = Date.now();
       if (
         frame.hash !== this.lastFrameHash &&
-        now - this.lastAutoSolveAt >= AUTO_SCREEN_COOLDOWN_MS
+        now - this.lastAutoSolveAt >= POST_RESPONSE_COOLDOWN_MS &&
+        now - this.lastSolveCompletedAt >= POST_RESPONSE_COOLDOWN_MS
       ) {
         this.lastFrameHash = frame.hash;
         this.lastAutoSolveAt = now;
@@ -496,11 +500,15 @@ export class LiveContextEngine {
     } finally {
       clearTimeout(watchdog);
       this.solving = false;
+      this.lastSolveCompletedAt = Date.now();
       if (this.pendingVoiceSolve) {
         this.pendingVoiceSolve = false;
-        this.lastAutoSolveAt = Date.now();
-        this.lastSolvedTranscript = this.getTranscriptWindow();
-        void this.solve("voice");
+        const s = this.getSettings();
+        if (!s.frozen) {
+          this.lastAutoSolveAt = Date.now();
+          this.lastSolvedTranscript = this.getTranscriptWindow();
+          void this.solve("voice");
+        }
       }
     }
   }

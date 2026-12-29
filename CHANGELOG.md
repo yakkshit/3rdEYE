@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.43] - 2026-12-29
+### Fixed
+- **No More Non-Stop AI Loops:** Added an 8.5s post-response quiet window (`POST_RESPONSE_COOLDOWN_MS`) measured after each response completes so the HUD doesn't immediately spam a new answer while you read.
+- **Pause / Resume AI While Keeping Transcript Live:** Added a **⏸ Pause AI / ▶ Resume AI** button in the HUD header (and updated `Cmd+Opt+F` freeze mode) so Whisper keeps tracking the live transcript while automatic AI responses stay paused until you resume or press `Cmd+Opt+Return`.
+- **Scroll Position Preserved:** Disabled forced auto-scroll when you've scrolled up to read earlier parts of an answer.
+
 ## [0.2.42] - 2026-12-29
 ### Fixed
 - **Whisper Foreign-Language Hallucinations:** Added `whisperLanguage` setting (`"en"` default for accurate English using `ggml-tiny.en.bin` / `-l en`, or `"auto"` for multi-language) so `ggml-tiny.bin` stops hallucinating Spanish/foreign phrases on short English clips.
