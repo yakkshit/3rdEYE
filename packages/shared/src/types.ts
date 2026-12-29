@@ -89,6 +89,8 @@ export interface AppSettings {
   mode: HudMode;
   provider: ProviderId;
   model: string;
+  ollamaBaseUrl?: string;
+  ollamaBackupUrl?: string;
   liveModeEnabled: boolean;
   webSearchEnabled: boolean;
   frozen: boolean;

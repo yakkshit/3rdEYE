@@ -9,6 +9,8 @@ const FALLBACK_SETTINGS: AppSettings = {
   mode: "interview",
   provider: "auto",
   model: "gemma3:4b",
+  ollamaBaseUrl: "http://127.0.0.1:11434",
+  ollamaBackupUrl: "",
   liveModeEnabled: true,
   webSearchEnabled: true,
   frozen: false,

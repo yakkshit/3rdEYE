@@ -72,7 +72,12 @@ export class LiveContextEngine {
     if (this.timer) return;
     const settings = this.getSettings();
     if (settings.provider === "auto" || settings.provider === "ollama") {
-      void new OllamaAdapter("http://127.0.0.1:11434", settings.model, "gemma3:4b").warmUp();
+      void new OllamaAdapter(
+        settings.ollamaBaseUrl || "http://127.0.0.1:11434",
+        settings.model,
+        "gemma3:4b",
+        settings.ollamaBackupUrl || ""
+      ).warmUp();
     }
     this.timer = setInterval(() => {
       void this.tick();
@@ -391,7 +396,7 @@ export class LiveContextEngine {
       const systemPrompt =
         settings.mode === "general"
           ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Trust the screenshot image over OCR for exact syntax (`==` vs `=`). Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
-          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen, audio, and any Verified Web Search Context:\n- **Image Ground Truth:** ALWAYS read the attached screenshot image for exact code syntax (`==` vs `=`, `!=`, operators, indentation) rather than trusting fuzzy OCR.\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code + `O(...)` complexity.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
+          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen, audio, and any Verified Web Search Context:\n- **Image Ground Truth:** ALWAYS read the attached screenshot image for exact code syntax (`==` vs `=`, `!=`, operators, indentation) rather than trusting fuzzy OCR.\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code + `O(...)` complexity.\n- **AI-Assisted Round:** If the interviewer asks the candidate to use AI/Copilot, give: (1) a crisp copy-paste prompt for the AI tool, (2) step-by-step verification/testing steps, and (3) the verified solution.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
 
       const emitChunk = (chunk: {
         text: string;
@@ -503,7 +508,12 @@ export class LiveContextEngine {
   private buildRouter(settings: AppSettings): AutoModeRouter {
     const router = new AutoModeRouter();
     router.register(
-      new OllamaAdapter("http://127.0.0.1:11434", settings.model, "gemma3:4b")
+      new OllamaAdapter(
+        settings.ollamaBaseUrl || "http://127.0.0.1:11434",
+        settings.model,
+        "gemma3:4b",
+        settings.ollamaBackupUrl || ""
+      )
     );
     router.register(
       new GeminiAdapter(

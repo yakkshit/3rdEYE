@@ -177,12 +177,19 @@ export function SettingsView({
               ok: hw.modelPulled || hasAnyAiKey,
               detail:
                 hasAnyAiKey && hw.modelPulled
-                  ? "Cloud + Local fallback"
+                  ? `Cloud + Local (${hw.installedModels.slice(0, 2).join(", ")})`
                   : hasAnyAiKey
                     ? "Cloud ready"
                     : hw.modelPulled
-                      ? "Local Ollama ready"
+                      ? `Local (${hw.installedModels.slice(0, 2).join(", ")})`
                       : "Configure below",
+            },
+            {
+              label: "Voice Whisper",
+              ok: hw.whisperReady,
+              detail: hw.activeWhisperModel
+                ? `${hw.activeWhisperModel}${hw.activeWhisperModel.includes(".en.") ? " (EN)" : " (Multi-lang)"}`
+                : "Not installed",
             },
             {
               label: "Setup & Onboarding",
@@ -470,7 +477,8 @@ export function SettingsView({
                 </button>
                 {hw.whisperReady ? (
                   <span style={{ color: "#34d399", display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-                    <CheckCircle2 size={14} /> Local Whisper ready
+                    <CheckCircle2 size={14} /> Whisper:{" "}
+                    <code>{hw.activeWhisperModel ?? "ready"}</code>
                   </span>
                 ) : (
                   <button
@@ -831,6 +839,32 @@ export function SettingsView({
               </span>
             </div>
           )}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+            <label style={labelStyle}>
+              Primary Ollama Endpoint
+              <input
+                type="text"
+                placeholder="http://127.0.0.1:11434"
+                value={settings.ollamaBaseUrl ?? "http://127.0.0.1:11434"}
+                onChange={(e) =>
+                  void onSave({ ...settings, ollamaBaseUrl: e.target.value })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Backup Ollama Endpoint (Optional)
+              <input
+                type="text"
+                placeholder="http://192.168.x.x:11434 or https://...ngrok.app"
+                value={settings.ollamaBackupUrl ?? ""}
+                onChange={(e) =>
+                  void onSave({ ...settings, ollamaBackupUrl: e.target.value })
+                }
+                style={inputStyle}
+              />
+            </label>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 12 }}>
             <label style={labelStyle}>
               Gemini API Key (Primary)

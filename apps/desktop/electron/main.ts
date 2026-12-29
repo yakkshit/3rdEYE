@@ -57,6 +57,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   mode: "interview",
   provider: "auto",
   model: "gemma3:4b",
+  ollamaBaseUrl: "http://127.0.0.1:11434",
+  ollamaBackupUrl: "",
   liveModeEnabled: true,
   webSearchEnabled: true,
   frozen: false,
@@ -593,12 +595,20 @@ function registerIpcHandlers(): void {
       ]);
 
     const whisperModelPaths = [
-      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-small.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-base.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.bin"),
       path.join(os.homedir(), ".cache", "whisper", "ggml-base.en.bin"),
+      path.join(os.homedir(), ".cache", "whisper", "ggml-tiny.en.bin"),
+      "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.bin",
       "/opt/homebrew/share/whisper-cpp/models/ggml-tiny.en.bin",
     ];
+    const foundWhisperFiles = whisperModelPaths
+      .filter((p) => fs.existsSync(p))
+      .map((p) => path.basename(p));
+    const activeWhisperModel = foundWhisperFiles[0] ?? (mlxWhisper ? "mlx-whisper (tiny)" : null);
     const whisperReady = Boolean(
-      mlxWhisper || (whisperCli && whisperModelPaths.some((p) => fs.existsSync(p)))
+      mlxWhisper || (whisperCli && foundWhisperFiles.length > 0)
     );
 
     const screenAccess =
@@ -616,23 +626,34 @@ function registerIpcHandlers(): void {
 
     let ollamaRunning = false;
     let installedModels: string[] = [];
+    const ollamaUrls = [
+      settings.ollamaBaseUrl || "http://127.0.0.1:11434",
+      settings.ollamaBackupUrl || "",
+    ]
+      .map((u) => u.trim().replace(/\/+$/, ""))
+      .filter((u, i, a) => Boolean(u) && a.indexOf(u) === i);
+
     const probeOllama = async (): Promise<void> => {
-      try {
-        const res = await fetch("http://127.0.0.1:11434/api/tags", {
-          signal: AbortSignal.timeout(1200),
-        });
-        if (res.ok) {
-          ollamaRunning = true;
-          const data = (await res.json()) as {
-            models?: Array<{ name?: string }>;
-          };
-          installedModels = (data.models ?? [])
-            .map((m) => m.name ?? "")
-            .filter(Boolean);
+      for (const baseUrl of ollamaUrls) {
+        try {
+          const res = await fetch(`${baseUrl}/api/tags`, {
+            signal: AbortSignal.timeout(1200),
+          });
+          if (res.ok) {
+            ollamaRunning = true;
+            const data = (await res.json()) as {
+              models?: Array<{ name?: string }>;
+            };
+            installedModels = (data.models ?? [])
+              .map((m) => m.name ?? "")
+              .filter(Boolean);
+            return;
+          }
+        } catch {
+          // try backup URL
         }
-      } catch {
-        ollamaRunning = false;
       }
+      ollamaRunning = false;
     };
 
     await probeOllama();
@@ -665,6 +686,8 @@ function registerIpcHandlers(): void {
       installedModels,
       modelPulled,
       whisperReady,
+      activeWhisperModel,
+      whisperModels: foundWhisperFiles,
       availableClis,
       screenAccess,
       micAccess,
