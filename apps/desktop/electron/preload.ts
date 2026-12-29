@@ -89,6 +89,8 @@ const api = {
   }> => ipcRenderer.invoke("whisper:install"),
   verifyAll: (): Promise<Array<{ name: string; ok: boolean; detail: string }>> =>
     ipcRenderer.invoke("system:verify-all"),
+  getDebugLog: (): Promise<{ path: string; content: string }> =>
+    ipcRenderer.invoke("system:get-debug-log"),
 
   getUpdateState: (): Promise<UpdateState> => ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke("updater:check"),

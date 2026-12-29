@@ -10,6 +10,7 @@ const FALLBACK_SETTINGS: AppSettings = {
   provider: "auto",
   model: "gemma3:4b",
   liveModeEnabled: true,
+  webSearchEnabled: true,
   frozen: false,
   hudOpacity: 0.28,
   autoUpdate: true,

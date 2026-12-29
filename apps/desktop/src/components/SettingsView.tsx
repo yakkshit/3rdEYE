@@ -20,6 +20,7 @@ export function SettingsView({
   const [showThirdBackupKeys, setShowThirdBackupKeys] = useState(false);
   const [customModelInput, setCustomModelInput] = useState("");
   const [pullingModel, setPullingModel] = useState<string | null>(null);
+  const [debugLog, setDebugLog] = useState<{ path: string; content: string } | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
     status: "idle",
     currentVersion: "0.1.0",
@@ -448,7 +449,25 @@ export function SettingsView({
                 >
                   {verifying ? "Testing..." : "Verify Everything (Screen, Ollama, Voice)"}
                 </button>
+                <button
+                  style={secondaryBtnStyle}
+                  onClick={() =>
+                    void window.thirdEye?.getDebugLog().then((res) => setDebugLog(res))
+                  }
+                >
+                  View Live Debug Log
+                </button>
               </div>
+              {debugLog && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 11, color: "#a1a1aa", marginBottom: 4 }}>
+                    Log file: <code>{debugLog.path}</code>
+                  </div>
+                  <pre style={{ ...preStyle, maxHeight: 180, overflowY: "auto" }}>
+                    {debugLog.content}
+                  </pre>
+                </div>
+              )}
               {verifyResults.length > 0 && (
                 <div
                   style={{
@@ -797,7 +816,59 @@ export function SettingsView({
                 style={inputStyle}
               />
             </label>
+            <label style={labelStyle}>
+              Tavily Search API Key (Anti-Hallucination)
+              <input
+                type="password"
+                placeholder="tvly-... (optional, fast web search)"
+                value={settings.apiKeys.tavily ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, tavily: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Firecrawl API Key (Deep Web Docs)
+              <input
+                type="password"
+                placeholder="fc-... (optional, docs & web search)"
+                value={settings.apiKeys.firecrawl ?? ""}
+                onChange={(e) =>
+                  void onSave({
+                    ...settings,
+                    apiKeys: { ...settings.apiKeys, firecrawl: e.target.value },
+                  })
+                }
+                style={inputStyle}
+              />
+            </label>
           </div>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              marginTop: 10,
+              fontSize: 12,
+              color: "#d4d4d8",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={settings.webSearchEnabled ?? true}
+              onChange={(e) =>
+                void onSave({ ...settings, webSearchEnabled: e.target.checked })
+              }
+            />
+            <span>
+              Enable Web Search Grounding (Tavily → Firecrawl → zero-key DuckDuckGo fallback to prevent hallucinations)
+            </span>
+          </label>
           <div style={{ marginTop: 10 }}>
             <button
               style={{

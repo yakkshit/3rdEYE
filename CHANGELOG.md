@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.35] - 2026-12-29
+### Added
+- **Anti-Hallucination Web Search Grounding:** Added `searchWebForContext` (`Tavily` → `Firecrawl v2` → zero-key `DuckDuckGo` fallback) with optional Tavily & Firecrawl API keys and toggle in Settings.
+- **Live Diagnostic Log (`~/.3rdeye/live-debug.log`):** Logs Whisper transcripts, screen frame hashes, web search hits, provider/model latency, and previews, viewable directly via **View Live Debug Log** in Settings.
+
+### Fixed
+- **Image Ground Truth Over OCR (`==` vs `=`):** Instructed vision models to always trust the live screenshot image over fuzzy OCR text so `n == 1` is never misread as `n = 1`.
+
 ## [0.2.34] - 2026-12-29
 ### Fixed
 - **No More Repeated Buggy Answers:** Detected `Wrong Answer` / `Runtime Error` / `Expected vs Output` or manual `Cmd+Opt+Return` retries on the same screen, bypassing prior wrong-answer history and switching into explicit **Debug & Fix** mode with edge-case verification (e.g., `n < 0`, `0`, empty inputs).
