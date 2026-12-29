@@ -657,12 +657,51 @@ export function SettingsView({
             <span>AI Provider &amp; Live Mode</span>
           </div>
           <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 6 }}>
-            Pick a single provider to use <strong>only</strong> that model/CLI, or choose{" "}
-            <strong>Auto Mode</strong> to try Cloud APIs first and automatically fall back to your local model.
+            Only <strong>active &amp; available</strong> models/providers on your PC are shown below so you never waste time switching to unconfigured models. Press <code>{settings.shortcuts.cycleProvider}</code> anytime to cycle.
           </div>
+
+          {hw && (hw.availableTargets ?? []).length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {hw.availableTargets.map((target) => {
+                const isSelected =
+                  settings.provider === target.provider &&
+                  (target.provider === "auto" || settings.model === target.model);
+                return (
+                  <button
+                    key={`${target.provider}:${target.model}`}
+                    onClick={() =>
+                      void onSave({
+                        ...settings,
+                        provider: target.provider,
+                        model: target.model,
+                      })
+                    }
+                    style={{
+                      padding: "6px 10px",
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 500,
+                      cursor: "pointer",
+                      border: isSelected
+                        ? "1px solid #38bdf8"
+                        : "1px solid #27272a",
+                      background: isSelected
+                        ? "rgba(56,189,248,0.18)"
+                        : "rgba(255,255,255,0.04)",
+                      color: isSelected ? "#e0f2fe" : "#d4d4d8",
+                    }}
+                  >
+                    {target.label}{" "}
+                    <span style={{ fontSize: 10, opacity: 0.7 }}>({target.badge})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 12 }}>
             <label style={labelStyle}>
-              Provider
+              Active Provider
               <select
                 value={settings.provider}
                 onChange={(e) =>
@@ -670,14 +709,30 @@ export function SettingsView({
                 }
                 style={inputStyle}
               >
-                <option value="auto">Auto Mode (Cloud First → Local Fallback)</option>
-                <option value="gemini">Google Gemini (Only)</option>
-                <option value="claude">Anthropic Claude (Only)</option>
-                <option value="openai">OpenAI / Codex (Only)</option>
-                <option value="gemini-cli">Gemini CLI (Only)</option>
-                <option value="claude-cli">Claude Code CLI (Only)</option>
-                <option value="codex-cli">Codex CLI (Only)</option>
-                <option value="ollama">Local Ollama / Hugging Face (Only)</option>
+                {Array.from(
+                  new Set([
+                    settings.provider,
+                    ...(hw?.availableTargets ?? []).map((t) => t.provider),
+                  ])
+                ).map((p) => (
+                  <option key={p} value={p}>
+                    {p === "auto"
+                      ? "Auto Mode (Cloud First → Local Fallback)"
+                      : p === "gemini"
+                        ? "Google Gemini (Only)"
+                        : p === "claude"
+                          ? "Anthropic Claude (Only)"
+                          : p === "openai"
+                            ? "OpenAI (Only)"
+                            : p === "gemini-cli"
+                              ? "Gemini CLI (Only)"
+                              : p === "claude-cli"
+                                ? "Claude Code CLI (Only)"
+                                : p === "codex-cli"
+                                  ? "Codex CLI (Only)"
+                                  : "Local Ollama / Hugging Face (Only)"}
+                  </option>
+                ))}
               </select>
             </label>
             <label style={labelStyle}>
@@ -690,20 +745,15 @@ export function SettingsView({
                 {Array.from(
                   new Set([
                     settings.model,
-                    ...(hw?.installedModels ?? []),
-                    ...(hw?.catalog ?? []).map((c) => c.id),
-                    "gemini-2.5-flash",
-                    "gemini-2.5-pro",
-                    "gemma3:4b",
-                    "gemma3:12b",
-                    "qwen2.5-coder:3b",
+                    ...(hw?.availableTargets ?? [])
+                      .filter((t) => t.provider !== "auto")
+                      .map((t) => t.model),
                   ])
                 )
                   .filter(Boolean)
                   .map((m) => (
                     <option key={m} value={m}>
                       {m}
-                      {hw?.installedModels.includes(m) ? " (installed)" : ""}
                     </option>
                   ))}
               </select>

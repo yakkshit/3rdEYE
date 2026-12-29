@@ -493,18 +493,26 @@ export class LiveContextEngine {
       )
     );
     router.register(
-      new ClaudeAdapter([
-        settings.apiKeys.claude ?? "",
-        settings.apiKeys.claudeBackup ?? "",
-        settings.apiKeys.claudeBackup2 ?? "",
-      ])
+      new ClaudeAdapter(
+        [
+          settings.apiKeys.claude ?? "",
+          settings.apiKeys.claudeBackup ?? "",
+          settings.apiKeys.claudeBackup2 ?? "",
+        ],
+        settings.model.startsWith("claude-") ? settings.model : undefined
+      )
     );
     router.register(
-      new OpenAIAdapter([
-        settings.apiKeys.openai ?? "",
-        settings.apiKeys.openaiBackup ?? "",
-        settings.apiKeys.openaiBackup2 ?? "",
-      ])
+      new OpenAIAdapter(
+        [
+          settings.apiKeys.openai ?? "",
+          settings.apiKeys.openaiBackup ?? "",
+          settings.apiKeys.openaiBackup2 ?? "",
+        ],
+        settings.model.startsWith("gpt-") || settings.model.startsWith("o3-")
+          ? settings.model
+          : undefined
+      )
     );
     router.register(new CliAdapter("claude-cli"));
     router.register(new CliAdapter("codex-cli"));

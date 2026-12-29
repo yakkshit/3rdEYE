@@ -76,6 +76,13 @@ export interface CatalogModel {
   note: string;
 }
 
+export interface AvailableModelTarget {
+  provider: ProviderId;
+  model: string;
+  label: string;
+  badge: "auto" | "local" | "cloud" | "cli";
+}
+
 export interface AppSettings {
   onboardingComplete: boolean;
   acceptedTerms: boolean;

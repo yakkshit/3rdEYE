@@ -20,6 +20,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import {
   DEFAULT_SHORTCUTS,
+  getAvailableModelTargets,
   getRecommendedModelCatalog,
   normalizeModelPullTarget,
   recommendOllamaModels,
@@ -310,27 +311,34 @@ function registerShortcuts(): void {
         // ignore if Ollama offline
       }
 
-      const targets: Array<{ provider: AppSettings["provider"]; model: string }> = [
-        { provider: "auto", model: settings.model },
-        ...ollamaModels.map((m) => ({
-          provider: "ollama" as const,
-          model: m,
-        })),
-      ];
-      if (settings.apiKeys.gemini?.trim() || settings.apiKeys.geminiBackup?.trim()) {
-        targets.push({ provider: "gemini", model: settings.model });
-      }
-      if (settings.apiKeys.claude?.trim() || settings.apiKeys.claudeBackup?.trim()) {
-        targets.push({ provider: "claude", model: settings.model });
-      }
-      if (settings.apiKeys.openai?.trim() || settings.apiKeys.openaiBackup?.trim()) {
-        targets.push({ provider: "openai", model: settings.model });
+      const checkCli = (bin: string) =>
+        new Promise<boolean>((resolve) => {
+          const cmd = process.platform === "win32" ? `where ${bin}` : `which ${bin}`;
+          exec(cmd, { env: { ...process.env, PATH: `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin:${os.homedir()}/.local/bin:${os.homedir()}/Library/pnpm` } }, (err) =>
+            resolve(!err)
+          );
+        });
+      const [claudeCli, codexCli, geminiCli] = await Promise.all([
+        checkCli("claude"),
+        checkCli("codex"),
+        checkCli("gemini"),
+      ]);
+
+      const targets = getAvailableModelTargets({
+        installedOllamaModels: ollamaModels,
+        apiKeys: settings.apiKeys,
+        availableClis: { claude: claudeCli, codex: codexCli, gemini: geminiCli },
+        preferredModel: settings.model,
+      });
+      if (targets.length === 0) {
+        safeSend(hudWindow, "live:status", "No active models ready — open Settings");
+        return;
       }
 
       const curIdx = targets.findIndex(
         (t) =>
           t.provider === settings.provider &&
-          (t.provider !== "ollama" || t.model === settings.model)
+          (t.provider === "auto" || t.model === settings.model)
       );
       const next = targets[(curIdx + 1) % targets.length] ?? targets[0]!;
       saveSettings({
@@ -338,11 +346,7 @@ function registerShortcuts(): void {
         provider: next.provider,
         model: next.model,
       });
-      safeSend(
-        hudWindow,
-        "live:status",
-        `Switched to ${next.provider === "ollama" ? `ollama (${next.model})` : next.provider}`
-      );
+      safeSend(hudWindow, "live:status", `Switched to ${next.label}`);
     })();
   });
 
@@ -597,20 +601,28 @@ function registerIpcHandlers(): void {
 
     const modelPulled = installedModels.length > 0;
 
+    const availableClis = {
+      claude: claudeCli,
+      codex: codexCli,
+      gemini: geminiCli,
+    };
+
     return {
       spec,
       recommendation,
       catalog: getRecommendedModelCatalog(spec),
+      availableTargets: getAvailableModelTargets({
+        installedOllamaModels: installedModels,
+        apiKeys: settings.apiKeys,
+        availableClis,
+        preferredModel: settings.model,
+      }),
       ollamaInstalled: effectiveOllamaInstalled,
       ollamaRunning,
       installedModels,
       modelPulled,
       whisperReady,
-      availableClis: {
-        claude: claudeCli,
-        codex: codexCli,
-        gemini: geminiCli,
-      },
+      availableClis,
       screenAccess,
       micAccess,
       accessibilityTrusted,

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.36] - 2026-12-29
+### Added
+- **Active-Only Quick Model Switcher (`getAvailableModelTargets`):** Settings & the `cycleProvider` shortcut now show and cycle **only** installed/configured models and providers (`Auto`, `Gemini 2.5 Pro`, `Gemini 2.5 Flash`, `Claude Sonnet 4`, `GPT-4o`, `gemma3:4b`, `qwen2.5-coder:3b`, `Claude CLI`, `Gemini CLI`, `Codex CLI`), hiding unconfigured providers so you never waste time switching to dead options mid-interview.
+- **1-Click Active Model Pills & HUD Model Badge:** Added clickable active-model pills in Settings and updated the HUD header to display the exact active model (`provider (model)`).
+
 ## [0.2.35] - 2026-12-29
 ### Added
 - **Anti-Hallucination Web Search Grounding:** Added `searchWebForContext` (`Tavily` → `Firecrawl v2` → zero-key `DuckDuckGo` fallback) with optional Tavily & Firecrawl API keys and toggle in Settings.

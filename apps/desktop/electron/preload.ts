@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
   AppSettings,
+  AvailableModelTarget,
   CatalogModel,
   HardwareSpec,
   OllamaModelRecommendation,
@@ -11,6 +12,7 @@ export interface HardwareInspectResult {
   spec: HardwareSpec;
   recommendation: OllamaModelRecommendation;
   catalog: CatalogModel[];
+  availableTargets: AvailableModelTarget[];
   ollamaInstalled: boolean;
   ollamaRunning: boolean;
   installedModels: string[];
