@@ -58,6 +58,7 @@ export class LiveContextEngine {
   private transcript: TranscriptEntry[] = [];
   private conversationHistory: ConversationTurn[] = [];
   private latestFrameBase64 = "";
+  private latestAudioWavBase64 = "";
   private lastCaptureAt = 0;
 
   constructor(
@@ -140,6 +141,7 @@ export class LiveContextEngine {
   async processAudioChunk(wavBase64: string): Promise<void> {
     const settings = this.getSettings();
     if (!settings.liveModeEnabled) return;
+    this.latestAudioWavBase64 = wavBase64;
     if (this.transcribing) {
       this.pendingAudioChunk = wavBase64;
       return;
@@ -431,6 +433,7 @@ export class LiveContextEngine {
           settings.provider,
           {
             screenshotBase64,
+            audioBase64: this.latestAudioWavBase64 || undefined,
             transcriptWindow,
             systemPrompt,
             prompt: buildFullPrompt(screenOcr),

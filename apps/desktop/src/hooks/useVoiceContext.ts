@@ -13,9 +13,9 @@ interface SpeechRecognitionLike {
 
 const TARGET_SAMPLE_RATE = 16000;
 const VAD_RMS_THRESHOLD = 0.009;
-const MAX_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 3;
+const MAX_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 6;
 const MIN_SPEECH_SAMPLES = TARGET_SAMPLE_RATE * 0.45;
-const SILENCE_FLUSH_MS = 650;
+const SILENCE_FLUSH_MS = 850;
 
 /**
  * Real-time voice capture hook combining Web Audio VAD (16kHz mono WAV chunks

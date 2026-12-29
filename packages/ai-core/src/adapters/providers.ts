@@ -277,6 +277,11 @@ export class GeminiAdapter implements ProviderAdapter {
         inline_data: { mime_type: "image/jpeg", data: input.screenshotBase64 },
       });
     }
+    if (input.audioBase64) {
+      parts.push({
+        inline_data: { mime_type: "audio/wav", data: input.audioBase64 },
+      });
+    }
 
     const isDebugging = /wrong answer|expected|runtime error|traceback|failed/i.test(
       input.prompt

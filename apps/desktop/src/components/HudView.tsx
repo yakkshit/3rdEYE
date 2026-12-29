@@ -269,6 +269,32 @@ export function HudView({ settings }: { settings: AppSettings }) {
             onClick={() =>
               void window.thirdEye?.saveSettings({
                 ...settings,
+                autoSolveEnabled: !settings.autoSolveEnabled,
+              })
+            }
+            title="Toggle Autonomous Audio/Screen Mode (great for local models & behavioral interviews)"
+            style={{
+              marginLeft: 6,
+              padding: "2px 8px",
+              borderRadius: 999,
+              fontSize: 10,
+              fontWeight: 600,
+              cursor: "pointer",
+              border: settings.autoSolveEnabled
+                ? "1px solid rgba(56,189,248,0.5)"
+                : "1px solid rgba(255,255,255,0.16)",
+              background: settings.autoSolveEnabled
+                ? "rgba(56,189,248,0.18)"
+                : "rgba(255,255,255,0.06)",
+              color: settings.autoSolveEnabled ? "#bae6fd" : "#a1a1aa",
+            }}
+          >
+            {settings.autoSolveEnabled ? "⚡ Auto: ON" : "⚡ Auto: OFF"}
+          </button>
+          <button
+            onClick={() =>
+              void window.thirdEye?.saveSettings({
+                ...settings,
                 frozen: !settings.frozen,
               })
             }

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.45] - 2026-12-29
+### Added
+- **Direct Raw Audio Context for Gemini:** `LiveContextEngine` now attaches the latest 16 kHz WAV audio clip (`audioBase64`) to `GeminiAdapter` (`inline_data: audio/wav`) alongside the screenshot and transcript so Gemini hears accents and technical terms directly.
+- **1-Click `⚡ Auto: ON/OFF` HUD Pill:** Toggle Autonomous Audio/Screen Mode right from the HUD header for free local-model behavioral & live interviews without opening Settings.
+
+### Fixed
+- **Smoother Whisper Chunking:** Increased `MAX_CHUNK_SAMPLES` from 3s to 6s and `SILENCE_FLUSH_MS` from 650ms to 850ms so sentences aren't chopped mid-word.
+
 ## [0.2.44] - 2026-12-29
 ### Added
 - **Token-Saver Context Buffer (`autoSolveEnabled: false` default):** Silently buffers live Whisper audio transcripts + screen context to memory & `~/.3rdeye/context-buffer.json` with **0 AI tokens spent in the background**, sending the full saved context only when you press `Cmd+Opt+Return` (or `Cmd+Opt+A`). Optional toggle in Settings for hands-free auto-responding.
