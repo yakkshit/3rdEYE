@@ -328,7 +328,7 @@ export class LiveContextEngine {
         /wrong answer|runtime error|compile error|time limit|expected|traceback/i.test(
           screenOcr
         );
-      const transcriptWindow = this.getTranscriptWindow().slice(-450);
+      const transcriptWindow = this.getTranscriptWindow().slice(-900);
       const solveId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const solveStartedAt = Date.now();
       appendDebugLog(
@@ -378,12 +378,13 @@ export class LiveContextEngine {
               )
               .join("\n");
 
+      const spokenSnippet = (this.latestUtterance || transcriptWindow).slice(-400).trim();
       const basePrompt =
         hasErrorOnScreen || sameScreenRetry
-          ? "DEBUG & FIX MODE: The screen shows a failing/wrong solution or the candidate is requesting a fresh fix. Inspect the failing test case (e.g. Expected vs Output, negative numbers, zero, empty input, or edge cases), explain the exact bug in 1 sentence, and write the COMPLETE, verified, bug-free optimal code."
-          : trigger === "voice" && transcriptWindow
-            ? `Latest spoken audio: "${(this.latestUtterance || transcriptWindow).slice(-250)}"\nUse BOTH the spoken question and the current screen image/text to help the candidate right now.`
-            : "Analyze the current screen image/text together with any spoken audio context and help the candidate answer or solve what is shown right now.";
+          ? `DEBUG & FIX MODE: The screen shows a failing/wrong solution or the candidate is requesting a fresh fix.${spokenSnippet ? ` Spoken audio context: "${spokenSnippet}".` : ""} Inspect the failing test case (e.g. Expected vs Output, negative numbers, zero, empty input, or edge cases), explain the exact bug in 1 sentence, and write the COMPLETE, verified, bug-free optimal code (plus briefly note the brute-force vs optimal trade-off if helpful).`
+          : spokenSnippet
+            ? `Primary Audio Context (interviewer/candidate speech): "${spokenSnippet}"\nUse BOTH this spoken audio AND the current screen image/text together as primary context. For coding problems, ALWAYS present **1. Brute Force (Naive Approach + complexity + bottleneck)** FIRST, then **2. Optimal Solution (complete bug-free code + inline WHY comments + complexity)**.`
+            : "Use BOTH the current screen image/text and any spoken audio context as primary context. For coding problems, ALWAYS present **1. Brute Force (Naive Approach + complexity + bottleneck)** FIRST, then **2. Optimal Solution (complete bug-free code + inline WHY comments + complexity)**.";
 
       const buildFullPrompt = (ocr: string) => {
         const parts = [basePrompt];
@@ -405,7 +406,7 @@ export class LiveContextEngine {
       const systemPrompt =
         settings.mode === "general"
           ? "You are 3rdeye, a crisp, accurate desktop copilot. Answer the user's question or screen task directly and concisely. Trust the screenshot image over OCR for exact syntax (`==` vs `=`). Use plain code formatting and plain complexity like `O(n)` — NEVER use LaTeX dollar signs."
-          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and adapt your response naturally to the exact context from the screen, audio, and any Verified Web Search Context:\n- **Image Ground Truth:** ALWAYS read the attached screenshot image for exact code syntax (`==` vs `=`, `!=`, operators, indentation) rather than trusting fuzzy OCR.\n- **Coding / Debugging:** Before writing code, mentally verify ALL edge cases (negative inputs like `n < 0`, `0`, empty arrays/strings, duplicates, overflow). If `Wrong Answer` or `Expected vs Output` is visible on screen, explicitly fix that bug. Give brief spoken intuition + complete bug-free optimal code with **concise inline comments explaining WHY each key step/choice is used (and why not a slower alternative)** so the candidate can explain it naturally while coding + `O(...)` complexity.\n- **AI-Assisted Round:** If the interviewer asks the candidate to use AI/Copilot, give: (1) a crisp copy-paste prompt for the AI tool, (2) step-by-step verification/testing steps, and (3) the verified solution.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
+          : "You are 3rdeye, an elite real-time interview copilot helping the candidate get hired. Put yourself in the candidate's shoes and use BOTH the screen image/text and spoken audio transcript as primary context (plus any Verified Web Search Context):\n- **Image + Audio Ground Truth:** ALWAYS read the attached screenshot image for exact code syntax (`==` vs `=`, `!=`, operators, indentation) rather than trusting fuzzy OCR, and combine it with what the interviewer/candidate just said in the audio transcript.\n- **Coding / Algorithm Problems (Brute Force FIRST, then Optimal):** ALWAYS structure coding answers in two clear parts so the candidate can walk the interviewer through both:\n  1. **Brute Force (Naive / Baseline):** Brief spoken intuition (1-2 sentences), short brute-force code or clear steps, `O(...)` time/space complexity, and 1 sentence on the bottleneck.\n  2. **Optimal (Best Way):** 1-2 sentences on why it beats brute force, then **complete, verified, bug-free optimal code** with **concise inline comments explaining WHY each key step/data structure is chosen** (mentally verify edge cases: `n < 0`, `0`, empty input, duplicates, overflow), plus `O(...)` time/space complexity.\n- **Debugging (`Wrong Answer` / `Expected vs Output`):** Explicitly identify the exact bug in 1 sentence and provide the complete, verified, bug-free fix.\n- **AI-Assisted Round:** If the interviewer asks the candidate to use AI/Copilot, give: (1) a crisp copy-paste prompt for the AI tool, (2) step-by-step verification/testing steps, and (3) the verified solution.\n- **System Design / Architecture:** Concise requirements, core components, data flow, and scaling trade-offs.\n- **Behavioral / HR:** Natural, first-person STAR talking points the candidate can speak directly (no unnecessary code).\n- **Conceptual / Follow-up:** Direct, high-signal explanation + concrete example.\nNEVER critique the candidate, NEVER repeat buggy code, and NEVER use LaTeX `$` (write plain backticks like `O(n)`).";
 
       const emitChunk = (chunk: {
         text: string;
