@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.50] - 2027-01-01
+### Improved
+- **Brute Force → Optimal Interview Flow:** Coding responses in Interview & Duo modes now always present **1. Brute Force** (intuition, short code/steps, complexity, bottleneck) first, followed by **2. Optimal Solution** (why it improves, complete bug-free code with inline `WHY` comments, complexity, and edge cases).
+- **Audio + Screen Primary Context:** Expanded live transcript window to 900 chars and ensured both spoken audio and screen image/OCR are combined as primary context across voice, manual (`⌘⌥↵`), and auto-screen triggers.
+
 ## [0.2.49] - 2026-12-29
 ### Improved
 - **Live Tunnel Provider Switching:** Selecting `localhost.run`, `cloudflared`, `ngrok`, or `Local Host / Same Wi-Fi Only` in Settings now passes the chosen provider directly to Friend Share (zero save race condition) and automatically restarts active sharing with the new provider. Added `ngrok` exit/auth failure reporting.
